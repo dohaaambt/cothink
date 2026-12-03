@@ -2,7 +2,7 @@
 import sys
 from .config import DEMO_PASSWORD
 from .database import Base, SessionLocal, engine
-from .models import (Departement, Faculte, Groupe, Module, Salle, Utilisateur)
+from .models import (Departement, Faculte, Groupe, Module, Salle, Seance, Utilisateur)
 from .security import hash_password
 
 PRENOMS = ["Amine", "Sara", "Yacine", "Lina", "Karim", "Nour", "Walid", "Meriem", "Anis", "Imane"]
@@ -61,6 +61,15 @@ def seed(db):
         db.add(Salle(code=f"B{i:02d}", batiment="Bloc B" if i <= 5 else "Bloc C",
                      capacite=40 if i % 3 else 120, equipements="Vidéoprojecteur",
                      statut="maintenance" if i == 10 else "disponible"))
+    db.flush()
+    mods = {m.intitule: m for m in db.query(Module)}
+    salles = {s.code: s for s in db.query(Salle)}
+    for mod, typ, prof, salle, jour, cr in [
+            ("Algorithmique", "CM", profs[0], "B01", "dimanche", "08:00-09:30"),
+            ("Programmation Web", "TD", profs[1], "B02", "dimanche", "09:40-11:10"),
+            ("Algorithmique", "TD", profs[0], "B02", "lundi", "08:00-09:30")]:
+        db.add(Seance(module_id=mods[mod].id, type=typ, groupe_id=g1.id, enseignant_id=prof.id,
+                      salle_id=salles[salle].id, jour=jour, creneau=cr))
     db.commit()
 
 

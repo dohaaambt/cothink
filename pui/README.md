@@ -37,12 +37,21 @@ app/
   templating.py    render() : injecte menu par rôle + compteur de notifications
   routers/
     auth.py, pages.py, notifications.py, ressources.py   (P1)
-    m1_edt.py        P2 : remplacer le contenu (route /edt)
-    m2_presences.py  P3 : remplacer le contenu (route /presences)
+    m1_edt.py        M1 emploi du temps + mock R13 (P2)
+    m2_presences.py  M2 présences, QR, justificatifs (P3)
+    progres.py       mock PROGRES idempotent (bonus)
   templates/ static/
 ```
 
-## Guide pour P2 et P3
+## Scénario de démo (7 min)
+1. `chef.info@pui.dz` : Emploi du temps > créer une séance en conflit (prof1 dimanche 08:00-09:30) : refusée. Salle B10 : refusée (maintenance). Corriger, puis **Publier**.
+2. `prof1@pui.dz` : Présences > Appel par QR Code. Sur téléphone (même Wi-Fi, ouvrir le portail via l'IP du PC, pas localhost), `etudiant1@pui.dz` scanne.
+3. Enseignant : vérifier l'appel, décocher un absent, enregistrer : l'alerte de seuil part.
+4. L'étudiant absent dépose un justificatif ; `chef.info@pui.dz` l'accepte ; le taux est recalculé.
+5. `etudiant61@pui.dz` ouvre une ressource du module 1 : refus.
+Test automatique du scénario : `pytest`. Variable `R13_URL` : si R13 ne répond pas, mode dégradé avec message.
+
+## Guide pour développer (P2 et P3)
 ```python
 from fastapi import APIRouter, Depends, Request
 from ..database import get_db

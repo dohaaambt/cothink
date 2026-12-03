@@ -17,17 +17,17 @@ COMPTES_DEMO = [("Étudiant (L2 Info)", "etudiant1@pui.dz"), ("Étudiant (autre 
 
 @router.get("/login")
 def page_login(request: Request):
-    return render(request, "login.html", comptes=COMPTES_DEMO)
+    return render(request, "login.html", comptes=COMPTES_DEMO, suivant=request.query_params.get("next", "/"))
 
 
 @router.post("/login")
-def login(request: Request, email: str = Form(...), mot_de_passe: str = Form(...),
+def login(request: Request, email: str = Form(...), mot_de_passe: str = Form(...), suivant: str = Form("/"),
           db: Session = Depends(get_db)):
     user = db.query(Utilisateur).filter_by(email=email.strip().lower()).first()
     if not user or not verify_password(mot_de_passe, user.mot_de_passe):
         return render(request, "login.html", status_code=401, comptes=COMPTES_DEMO,
                       erreur="Email ou mot de passe incorrect.")
-    reponse = RedirectResponse("/", status_code=303)
+    reponse = RedirectResponse(suivant if suivant.startswith("/") and not suivant.startswith("//") else "/", status_code=303)
     reponse.set_cookie("access_token", create_token(user.id, user.profil), httponly=True,
                        samesite="lax", max_age=TOKEN_MINUTES * 60)
     journaliser(db, user, "connexion")

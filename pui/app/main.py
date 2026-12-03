@@ -2,19 +2,20 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
+from urllib.parse import quote
 
 from .config import UPLOAD_DIR
 from .database import Base, SessionLocal, engine
 from .deps import NotAuthenticated
 from .models import Utilisateur
-from .routers import auth, m1_edt, m2_presences, notifications, pages, ressources
+from .routers import auth, m1_edt, m2_presences, notifications, pages, progres, ressources
 from .seed import seed
 from .templating import render
 
 app = FastAPI(title="PUI - R2 Pédagogie", description="Portail Universitaire Interactif")
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
 
-for module in (auth, pages, notifications, ressources, m1_edt, m2_presences):
+for module in (auth, pages, notifications, ressources, m1_edt, m2_presences, progres):
     app.include_router(module.router)
 
 
@@ -32,7 +33,9 @@ def demarrage():
 async def non_connecte(request: Request, exc: NotAuthenticated):
     if request.url.path.startswith("/api"):
         return JSONResponse({"detail": "Authentification requise"}, status_code=401)
-    return RedirectResponse("/login", status_code=303)
+    chemin = request.url.path + (f"?{request.url.query}" if request.url.query else "")
+    cible = "/login" if chemin == "/" else f"/login?next={quote(chemin)}"
+    return RedirectResponse(cible, status_code=303)
 
 
 @app.exception_handler(HTTPException)

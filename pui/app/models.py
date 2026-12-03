@@ -113,6 +113,8 @@ class Presence(Base):
     mode = Column(String, default="web")  # web / QR
     justification = Column(String, default="non_justifiee")  # non_justifiee / justifiee
     horodatage = Column(DateTime, default=datetime.now)
+    seance = relationship("Seance")
+    etudiant = relationship("Utilisateur")
 
 
 class Justificatif(Base):
@@ -124,6 +126,7 @@ class Justificatif(Base):
     motif = Column(Text)
     validateur_id = Column(ForeignKey("utilisateurs.id"))
     date_depot = Column(DateTime, default=datetime.now)
+    presence = relationship("Presence")
 
 
 class Ressource(Base):
