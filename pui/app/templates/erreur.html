@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block titre %}Erreur {{ code }}{% endblock %}
+{% block contenu %}
+<div class="carte" style="max-width:560px;margin:40px auto">
+  <h1>{{ 'Accès refusé' if code == 403 else 'Une erreur est survenue' }}</h1>
+  <div class="alerte rouge" role="alert">{{ detail }}</div>
+  <a class="btn clair" href="/">Retour à l'accueil</a>
+</div>
+{% endblock %}

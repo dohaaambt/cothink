@@ -1,0 +1,64 @@
+# PUI - R2 Pédagogie (hackathon)
+
+Stack : FastAPI + SQLAlchemy + Jinja2 (pages serveur) + PostgreSQL (SQLite en local).
+
+## Lancer
+**Docker (une commande)** : `docker compose up --build` puis http://localhost:8000
+
+**Sans Docker** :
+```
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
+La base (SQLite `pui.db`) et les données de démo sont créées au premier démarrage.
+Réinitialiser : `python -m app.seed --reset`. Tests : `pytest`. Swagger : `/docs`.
+
+## Comptes de démo (mot de passe : `demo1234`)
+| Profil | E-mail |
+|---|---|
+| Étudiant (groupe L2 Info) | etudiant1@pui.dz (etudiant1 à 30) |
+| Étudiant (L3 Info) | etudiant31@pui.dz (31 à 60) |
+| Étudiant (L2 Maths, autre groupe) | etudiant61@pui.dz (61 à 90) |
+| Enseignant | prof1@pui.dz à prof8@pui.dz (prof1 = Algorithmique) |
+| Chef de département N1 | chef.info@pui.dz, chef.math@pui.dz |
+| Doyen N2 | doyen@pui.dz |
+| Rectorat N3 | rectorat@pui.dz |
+| Personnel ATS | ats@pui.dz |
+
+Salles B01 à B10 ; **B10 est en maintenance** (mock R13).
+
+## Organisation du code
+```
+app/
+  models.py        modèles communs (modifié par P1 seulement)
+  deps.py          get_current_user, require_role(...)
+  services.py      notifier(), journaliser()
+  permissions.py   droits d'accès aux modules/ressources
+  templating.py    render() : injecte menu par rôle + compteur de notifications
+  routers/
+    auth.py, pages.py, notifications.py, ressources.py   (P1)
+    m1_edt.py        P2 : remplacer le contenu (route /edt)
+    m2_presences.py  P3 : remplacer le contenu (route /presences)
+  templates/ static/
+```
+
+## Guide pour P2 et P3
+```python
+from fastapi import APIRouter, Depends, Request
+from ..database import get_db
+from ..deps import require_role
+from ..services import notifier, journaliser
+from ..templating import render
+
+@router.post("/seances")
+def creer(request: Request, user=Depends(require_role("N1")), db=Depends(get_db)):
+    ...                                   # droit vérifié CÔTÉ SERVEUR
+    notifier(db, [id1, id2], "EDT publié", "/edt")   # notification in-app
+    journaliser(db, user, "publication_edt", "S1")   # journal horodaté
+    return render(request, "ma_page.html", user, db, mes_donnees=...)
+```
+- Nouvelle page : `{% extends "base.html" %}` et `{% block contenu %}`.
+- Couleurs de statut : classes `badge vert`, `badge orange`, `badge rouge`.
+- Si vous avez besoin d'une colonne ou d'une table : demandez à P1 (un seul `models.py`).
+- Les modèles Seance, Presence, Justificatif, Salle existent déjà.
+- Aucune saisie de notes, nulle part.
