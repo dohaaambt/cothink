@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block titre %}Présence enregistrée{% endblock %}
+{% block contenu %}
+<div class="carte" style="max-width:520px;margin:30px auto"><h1>Présence enregistrée</h1>
+<div class="alerte vert" role="status">{{ seance.module.intitule }} {{ seance.type }}, {{ seance.jour }} {{ seance.creneau }}</div>
+<a class="btn clair" href="/presences">Voir mes absences</a></div>
+{% endblock %}
