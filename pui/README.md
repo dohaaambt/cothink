@@ -71,3 +71,4 @@ def creer(request: Request, user=Depends(require_role("N1")), db=Depends(get_db)
 - Si vous avez besoin d'une colonne ou d'une table : demandez à P1 (un seul `models.py`).
 - Les modèles Seance, Presence, Justificatif, Salle existent déjà.
 - Aucune saisie de notes, nulle part.
+Test de modification
