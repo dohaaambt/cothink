@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from fastapi.responses import FileResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
-from ..config import SECRET_KEY, UPLOAD_DIR
+from ..config import SECRET_KEY, UPLOAD_DIR, PUBLIC_URL
 from ..database import get_db
 from ..deps import get_current_user, require_role
 from ..models import Justificatif, Notification, Presence, Seance, Utilisateur
@@ -155,11 +155,12 @@ def enregistrer_appel(seance_id: int, present: list[int] = Form([]), user=Depend
 @router.get("/appel/{seance_id}/qr")
 def afficher_qr(seance_id: int, request: Request, user=Depends(require_role("A2")), db: Session = Depends(get_db)):
     s = _seance_du_prof(db, user, seance_id)
-    lien = f"{request.base_url}presences/scan?token={creer_token_qr(s.id)}"
+    base = PUBLIC_URL or str(request.base_url).rstrip("/")
+    lien = f"{base}/presences/scan?token={creer_token_qr(s.id)}"
     img = qrcode.make(lien)
     buf = io.BytesIO(); img.save(buf, format="PNG")
     nb = db.query(Presence).filter_by(seance_id=s.id, mode="QR", statut="present").count()
-    return render(request, "qr.html", user, db, seance=s, nb_scans=nb, secondes=QR_SECONDES,
+    return render(request, "qr.html", user, db, seance=s, nb_scans=nb, secondes=QR_SECONDES, lien=lien,
                   image=base64.b64encode(buf.getvalue()).decode())
 
 

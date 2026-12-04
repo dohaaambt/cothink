@@ -8,3 +8,4 @@ TOKEN_MINUTES = 480
 UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", BASE_DIR / "uploads"))
 MAX_UPLOAD_MB = 20
 DEMO_PASSWORD = "demo1234"
+PUBLIC_URL = os.getenv("PUBLIC_URL", "").rstrip("/")
