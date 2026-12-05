@@ -13,6 +13,8 @@ uvicorn app.main:app --reload
 La base (SQLite `pui.db`) et les données de démo sont créées au premier démarrage.
 Réinitialiser : `python -m app.seed --reset`. Tests : `pytest`. Swagger : `/docs`.
 
+Les bases existantes reçoivent automatiquement la colonne `salles.type_salle` au démarrage. La migration conserve les données; elle classe les salles de 100 places ou plus comme amphithéâtres, les autres comme salles de TD, et reconnaît les laboratoires indiqués dans `equipements`.
+
 ## Comptes de démo (mot de passe : `demo1234`)
 | Profil | E-mail |
 |---|---|
@@ -25,7 +27,7 @@ Réinitialiser : `python -m app.seed --reset`. Tests : `pytest`. Swagger : `/doc
 | Rectorat N3 | rectorat@pui.dz |
 | Personnel ATS | ats@pui.dz |
 
-Salles B01 à B10 ; **B10 est en maintenance** (mock R13).
+Salles B01 à B10 ; **B10 est en maintenance** (mock R13). B01 et les salles de capacité 120 sont des amphithéâtres, B08 est le laboratoire de démonstration et les autres sont des salles de TD.
 
 ## Organisation du code
 ```
@@ -44,7 +46,7 @@ app/
 ```
 
 ## Scénario de démo (7 min)
-1. `chef.info@pui.dz` : Emploi du temps > créer une séance en conflit (prof1 dimanche 08:00-09:30) : refusée. Salle B10 : refusée (maintenance). Corriger, puis **Publier**.
+1. `chef.info@pui.dz` : Emploi du temps > créer une séance en conflit (prof1 dimanche 08:00-09:30) : refusée. Salle B10 : refusée (maintenance). Ouvrir ConflictPilot, comparer les propositions, en appliquer une puis **Publier**.
 2. `prof1@pui.dz` : Présences > Appel par QR Code. Sur téléphone (même Wi-Fi, ouvrir le portail via l'IP du PC, pas localhost), `etudiant1@pui.dz` scanne.
 3. Enseignant : vérifier l'appel, décocher un absent, enregistrer : l'alerte de seuil part.
 4. L'étudiant absent dépose un justificatif ; `chef.info@pui.dz` l'accepte ; le taux est recalculé.

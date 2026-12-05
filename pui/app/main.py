@@ -8,6 +8,7 @@ from urllib.parse import quote
 from .config import UPLOAD_DIR
 from .database import Base, SessionLocal, engine
 from .deps import NotAuthenticated
+from .migrations import migrer_types_salles
 from .models import Utilisateur
 from .routers import (auth, m1_edt, m2_presences, m3_absences_ens, notifications, pages, progres,
                       ressources)
@@ -37,6 +38,7 @@ def surveiller_appels():
 def demarrage():
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     Base.metadata.create_all(engine)
+    migrer_types_salles(engine)
     db = SessionLocal()
     if db.query(Utilisateur).count() == 0:
         seed(db)

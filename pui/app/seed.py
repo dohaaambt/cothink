@@ -58,8 +58,11 @@ def seed(db):
     module("Algèbre 2", g3, maths, profs[6], 45, 30, 0)
 
     for i in range(1, 11):
+        capacite = 40 if i % 3 else 120
+        type_salle = "laboratoire" if i == 8 else ("amphi" if i == 1 or capacite >= 100 else "td")
+        equipements = "Vidéoprojecteur, laboratoire informatique" if i == 8 else "Vidéoprojecteur"
         db.add(Salle(code=f"B{i:02d}", batiment="Bloc B" if i <= 5 else "Bloc C",
-                     capacite=40 if i % 3 else 120, equipements="Vidéoprojecteur",
+                     capacite=capacite, type_salle=type_salle, equipements=equipements,
                      statut="maintenance" if i == 10 else "disponible"))
     db.flush()
     mods = {m.intitule: m for m in db.query(Module)}
@@ -77,6 +80,8 @@ def main():
     if "--reset" in sys.argv:
         Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
+    from .migrations import migrer_types_salles
+    migrer_types_salles(engine)
     db = SessionLocal()
     if db.query(Utilisateur).count() == 0:
         seed(db)

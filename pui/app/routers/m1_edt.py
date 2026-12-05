@@ -6,6 +6,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from ..database import get_db
+from ..conflict_pilot import conflits_edt, erreurs_salle, generer_propositions
 from ..deps import get_current_user, require_role
 from ..models import Groupe, JournalAction, Module, Salle, Seance, Utilisateur
 from ..services import journaliser, notifier
@@ -65,6 +66,7 @@ def edt_verrouille(db, dept_id) -> bool:
 
 def seances_visibles(db, user):
     q = db.query(Seance)
+
     if user.profil == "N1":
         q = q.join(Module).filter(Module.departement_id == user.departement_id)
     else:
@@ -123,6 +125,9 @@ def creer_seance(request: Request, module_id: int = Form(...), type: str = Form(
         return _page(request, user, db, ["Données invalides : vérifiez les champs du formulaire."], 400)
 
     erreurs = detecter_conflits(db, prof.id, salle.id, groupe.id, jour, creneau)
+    candidate = Seance(module=module, type=type, groupe=groupe, enseignant=prof, salle=salle,
+                       jour=jour, creneau=creneau, semestre=SEMESTRE)
+    erreurs.extend(erreurs_salle(candidate, salle))
     dispo = verifier_r13(db, salle, jour, creneau)
     info = None
     if dispo is None:
@@ -154,6 +159,9 @@ def supprimer_seance(seance_id: int, request: Request, user=Depends(require_role
 @router.post("/edt/publier")
 def publier(request: Request, user=Depends(require_role("N1")), db: Session = Depends(get_db)):
     """W1 étape 2-3 : passe en « Publié », verrouille, notifie."""
+    erreurs = conflits_edt(db, user.departement_id)
+    if erreurs:
+        return _page(request, user, db, erreurs, 409)
     brouillons = (db.query(Seance).join(Module).filter(Module.departement_id == user.departement_id,
                                                         Seance.statut == "brouillon").all())
     if not brouillons:
@@ -167,3 +175,33 @@ def publier(request: Request, user=Depends(require_role("N1")), db: Session = De
     notifier(db, concernes, "L'emploi du temps du semestre S1 est publié.", "/edt")
     journaliser(db, user, "publication_edt", f"dept {user.departement_id}")
     return RedirectResponse(f"/edt?info=Emploi du temps publié ({len(brouillons)} séances) et verrouillé.", status_code=303)
+
+
+@router.get("/edt/optimisation")
+def optimisation(request: Request, user=Depends(require_role("N1")), db: Session = Depends(get_db)):
+    if edt_verrouille(db, user.departement_id):
+        raise HTTPException(403, "L'emploi du temps est publié et verrouillé.")
+    propositions = generer_propositions(db, user.departement_id, JOURS, CRENEAUX)
+    return render(request, "conflict_pilot.html", user, db, propositions=propositions)
+
+
+@router.post("/edt/optimisation/appliquer")
+def appliquer_optimisation(index: int = Form(...), user=Depends(require_role("N1")),
+                           db: Session = Depends(get_db)):
+    if edt_verrouille(db, user.departement_id):
+        raise HTTPException(403, "L'emploi du temps est publié et verrouillé.")
+    propositions = generer_propositions(db, user.departement_id, JOURS, CRENEAUX)
+    if index < 0 or index >= len(propositions):
+        raise HTTPException(409, "Cette proposition n'est plus disponible; relancez ConflictPilot.")
+    proposition = propositions[index]
+    seances = {s.id: s for s in db.query(Seance).filter(
+        Seance.id.in_([p["seance_id"] for p in proposition["placements"]])
+    ).all()}
+    for placement in proposition["placements"]:
+        seance = seances[placement["seance_id"]]
+        seance.jour = placement["jour"]
+        seance.creneau = placement["creneau"]
+        seance.salle_id = placement["salle_id"]
+    db.commit()
+    journaliser(db, user, "optimisation_edt", f"proposition {index + 1} appliquée")
+    return RedirectResponse("/edt?info=Proposition ConflictPilot appliquée.", status_code=303)

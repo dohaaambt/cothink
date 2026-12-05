@@ -14,12 +14,14 @@
 <div class="alerte orange">Emploi du temps publié et verrouillé. Toute modification passe par une demande de rattrapage ou de remplacement.</div>
 {% else %}
 <div class="carte"><h2>Nouvelle séance</h2>
+<p>ConflictPilot cherche des propositions sans conflit, avec une salle adaptée au type et à l'effectif.</p>
+<p><a class="btn clair" href="/edt/optimisation">Proposer des emplois du temps alternatifs</a></p>
 <form method="post" action="/edt/seances"><div class="ligne-form">
   <div><label for="module_id">Module</label><select id="module_id" name="module_id">{% for m in modules %}<option value="{{ m.id }}">{{ m.intitule }}</option>{% endfor %}</select></div>
   <div><label for="type">Type</label><select id="type" name="type">{% for t in types %}<option>{{ t }}</option>{% endfor %}</select></div>
   <div><label for="groupe_id">Groupe</label><select id="groupe_id" name="groupe_id">{% for g in groupes %}<option value="{{ g.id }}">{{ g.nom }}</option>{% endfor %}</select></div>
   <div><label for="enseignant_id">Enseignant</label><select id="enseignant_id" name="enseignant_id">{% for p in profs %}<option value="{{ p.id }}">{{ p.nom }}</option>{% endfor %}</select></div>
-  <div><label for="salle_id">Salle</label><select id="salle_id" name="salle_id">{% for s in salles %}<option value="{{ s.id }}">{{ s.code }} ({{ s.capacite }} places)</option>{% endfor %}</select></div>
+  <div><label for="salle_id">Salle</label><select id="salle_id" name="salle_id">{% for s in salles %}<option value="{{ s.id }}">{{ s.code }} — {{ s.type_salle }}, {{ s.capacite }} places</option>{% endfor %}</select></div>
   <div><label for="jour">Jour</label><select id="jour" name="jour">{% for j in jours %}<option>{{ j }}</option>{% endfor %}</select></div>
   <div><label for="creneau">Créneau</label><select id="creneau" name="creneau">{% for c in creneaux %}<option>{{ c }}</option>{% endfor %}</select></div>
 </div><p><button class="btn" type="submit">Enregistrer la séance</button></p></form>

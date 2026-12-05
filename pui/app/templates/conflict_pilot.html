@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block titre %}ConflictPilot{% endblock %}
+{% block contenu %}
+<h1>ConflictPilot</h1>
+<p class="intro">Propositions de placement sans conflit, en conservant les séances du département.</p>
+{% if propositions %}
+  {% for proposition in propositions %}
+  <section class="carte">
+    <h2>Proposition {{ loop.index }}</h2>
+    <p>{{ proposition.changements }} changement(s) de créneau ou de salle.</p>
+    <div class="defile">
+      <table>
+        <thead><tr><th>Module</th><th>Type</th><th>Créneau proposé</th><th>Salle</th><th>Modification</th></tr></thead>
+        <tbody>
+        {% for p in proposition.placements %}
+          <tr>
+            <td>{{ p.module }}</td><td>{{ p.type }}</td>
+            <td>{{ p.jour|capitalize }}, {{ p.creneau }}</td><td>{{ p.salle }}</td>
+            <td>{% if p.jour != p.ancien_jour or p.creneau != p.ancien_creneau or p.salle != p.ancienne_salle %}
+              {{ p.ancien_jour|capitalize }}, {{ p.ancien_creneau }}, salle {{ p.ancienne_salle }}
+            {% else %}Aucun{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <form method="post" action="/edt/optimisation/appliquer">
+      <input type="hidden" name="index" value="{{ loop.index0 }}">
+      <button class="btn" type="submit">Appliquer cette proposition</button>
+    </form>
+  </section>
+  {% endfor %}
+{% else %}
+  <div class="alerte orange" role="status">Aucune proposition valide trouvée. Vérifiez les salles disponibles et les séances du département.</div>
+{% endif %}
+<p><a class="btn clair" href="/edt">Retour à l'emploi du temps</a></p>
+{% endblock %}

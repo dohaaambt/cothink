@@ -83,6 +83,7 @@ class Salle(Base):
     code = Column(String, unique=True, nullable=False)
     batiment = Column(String)
     capacite = Column(Integer)
+    type_salle = Column(String(20), nullable=False, default="td")  # amphi / td / laboratoire
     equipements = Column(String, default="")
     statut = Column(String, default="disponible")  # disponible / maintenance (mock R13)
 
