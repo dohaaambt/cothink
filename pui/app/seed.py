@@ -1,5 +1,7 @@
 """Jeu de données de démo : python -m app.seed [--reset]"""
+import json
 import sys
+from pathlib import Path
 from .config import DEMO_PASSWORD
 from .database import Base, SessionLocal, engine
 from .models import (Departement, Faculte, Groupe, Module, Salle, Seance, Utilisateur)
@@ -8,6 +10,47 @@ from .security import hash_password
 PRENOMS = ["Amine", "Sara", "Yacine", "Lina", "Karim", "Nour", "Walid", "Meriem", "Anis", "Imane"]
 NOMS = ["Benali", "Haddad", "Messaoudi", "Boukhari", "Cherif", "Djebbar", "Rahmani", "Zerrouki",
         "Taleb", "Bouzid"]
+M1_DEMO = Path(__file__).parent / "data" / "m1_demo.json"
+
+
+def charger_m1_demo():
+    with M1_DEMO.open(encoding="utf-8") as fichier:
+        return json.load(fichier)
+
+
+def ajouter_salles_demo(db):
+    ajoutees = 0
+    for donnees in charger_m1_demo()["salles"]:
+        if not db.query(Salle).filter_by(code=donnees["code"]).first():
+            db.add(Salle(**donnees))
+            ajoutees += 1
+    db.flush()
+    return ajoutees
+
+
+def ajouter_conflits_demo(db):
+    """Ajoute, sans doublons, le scénario synthétique de cinq conflits M1."""
+    ajouter_salles_demo(db)
+    semestre = charger_m1_demo()["calendrier"]["semestre_actif"]
+    ajoutees = 0
+    for donnees in charger_m1_demo()["conflits_demo"]:
+        module = db.query(Module).filter_by(intitule=donnees["module"]).one()
+        groupe = db.query(Groupe).filter_by(
+            specialite=donnees["specialite"], niveau=donnees["niveau"],
+            section=donnees["section"],
+        ).one()
+        prof = db.query(Utilisateur).filter_by(email=donnees["enseignant"]).one()
+        salle = db.query(Salle).filter_by(code=donnees["salle"]).one()
+        valeurs = dict(
+            module_id=module.id, type=donnees["type"], groupe_id=groupe.id,
+            enseignant_id=prof.id, salle_id=salle.id, jour=donnees["jour"],
+            creneau=donnees["creneau"], semestre=semestre,
+        )
+        if not db.query(Seance).filter_by(**valeurs).first():
+            db.add(Seance(**valeurs))
+            ajoutees += 1
+    db.commit()
+    return ajoutees
 
 
 def seed(db):
@@ -57,22 +100,17 @@ def seed(db):
     module("Analyse 2", g3, maths, profs[5], 45, 30, 0)
     module("Algèbre 2", g3, maths, profs[6], 45, 30, 0)
 
-    for i in range(1, 11):
-        capacite = 40 if i % 3 else 120
-        type_salle = "laboratoire" if i == 8 else ("amphi" if i == 1 or capacite >= 100 else "td")
-        equipements = "Vidéoprojecteur, laboratoire informatique" if i == 8 else "Vidéoprojecteur"
-        db.add(Salle(code=f"B{i:02d}", batiment="Bloc B" if i <= 5 else "Bloc C",
-                     capacite=capacite, type_salle=type_salle, equipements=equipements,
-                     statut="maintenance" if i == 10 else "disponible"))
+    ajouter_salles_demo(db)
     db.flush()
     mods = {m.intitule: m for m in db.query(Module)}
     salles = {s.code: s for s in db.query(Salle)}
+    semestre = charger_m1_demo()["calendrier"]["semestre_actif"]
     for mod, typ, prof, salle, jour, cr in [
             ("Algorithmique", "CM", profs[0], "B01", "dimanche", "08:00-09:30"),
             ("Programmation Web", "TD", profs[1], "B02", "dimanche", "09:40-11:10"),
             ("Algorithmique", "TD", profs[0], "B02", "lundi", "08:00-09:30")]:
         db.add(Seance(module_id=mods[mod].id, type=typ, groupe_id=g1.id, enseignant_id=prof.id,
-                      salle_id=salles[salle].id, jour=jour, creneau=cr))
+                      salle_id=salles[salle].id, jour=jour, creneau=cr, semestre=semestre))
     db.commit()
 
 
@@ -88,6 +126,8 @@ def main():
         print("Données de démo chargées.")
     else:
         print("Base déjà remplie (utilisez --reset pour recommencer).")
+    if "--demo-conflits" in sys.argv:
+        print(f"Conflits de démonstration ajoutés : {ajouter_conflits_demo(db)} séance(s).")
     db.close()
     print(f"Comptes (mot de passe {DEMO_PASSWORD}) : etudiant1@pui.dz, prof1@pui.dz, "
           "chef.info@pui.dz, doyen@pui.dz, rectorat@pui.dz, ats@pui.dz")

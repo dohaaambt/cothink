@@ -3,6 +3,7 @@ TOUS = ("A1", "A2", "A3", "N1", "N2", "N3")
 MENU = [
     ("Tableau de bord", "/", TOUS),
     ("Emploi du temps", "/edt", TOUS),
+    ("Charge enseignante (M0)", "/fairload", ("N1", "N2", "N3")),
     ("Présences", "/presences", ("A2", "N1", "N2", "N3")),
     ("Mes absences", "/presences", ("A1",)),
     ("Ressources", "/ressources", ("A1", "A2", "N1", "N2", "N3")),

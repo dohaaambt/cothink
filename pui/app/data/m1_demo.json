@@ -1,0 +1,47 @@
+{
+  "salles": [
+    {"code": "B01", "batiment": "Bloc B", "capacite": 40, "type_salle": "amphi", "equipements": "Vidéoprojecteur", "statut": "disponible"},
+    {"code": "B02", "batiment": "Bloc B", "capacite": 40, "type_salle": "td", "equipements": "Vidéoprojecteur", "statut": "disponible"},
+    {"code": "B03", "batiment": "Bloc B", "capacite": 120, "type_salle": "amphi", "equipements": "Vidéoprojecteur", "statut": "disponible"},
+    {"code": "B04", "batiment": "Bloc B", "capacite": 40, "type_salle": "td", "equipements": "Vidéoprojecteur", "statut": "disponible"},
+    {"code": "B05", "batiment": "Bloc B", "capacite": 40, "type_salle": "td", "equipements": "Vidéoprojecteur", "statut": "disponible"},
+    {"code": "B06", "batiment": "Bloc C", "capacite": 120, "type_salle": "amphi", "equipements": "Vidéoprojecteur", "statut": "disponible"},
+    {"code": "B07", "batiment": "Bloc C", "capacite": 40, "type_salle": "td", "equipements": "Vidéoprojecteur", "statut": "disponible"},
+    {"code": "B08", "batiment": "Bloc C", "capacite": 40, "type_salle": "laboratoire", "equipements": "Vidéoprojecteur, laboratoire informatique", "statut": "disponible"},
+    {"code": "B09", "batiment": "Bloc C", "capacite": 120, "type_salle": "amphi", "equipements": "Vidéoprojecteur", "statut": "disponible"},
+    {"code": "B10", "batiment": "Bloc C", "capacite": 40, "type_salle": "td", "equipements": "Vidéoprojecteur", "statut": "maintenance"},
+    {"code": "B11", "batiment": "Bloc D", "capacite": 40, "type_salle": "laboratoire", "equipements": "Laboratoire informatique", "statut": "disponible"},
+    {"code": "B12", "batiment": "Bloc D", "capacite": 40, "type_salle": "td", "equipements": "Vidéoprojecteur", "statut": "disponible"}
+  ],
+  "conflits_demo": [
+    {"module": "Bases de données", "type": "TD", "specialite": "Informatique", "niveau": "L3", "section": "A", "enseignant": "prof1@pui.dz", "salle": "B05", "jour": "dimanche", "creneau": "08:00-09:30"},
+    {"module": "Analyse 2", "type": "CM", "specialite": "Mathématiques", "niveau": "L2", "section": "A", "enseignant": "prof6@pui.dz", "salle": "B01", "jour": "dimanche", "creneau": "08:00-09:30"},
+    {"module": "Algorithmique", "type": "CM", "specialite": "Informatique", "niveau": "L2", "section": "A", "enseignant": "prof2@pui.dz", "salle": "B03", "jour": "dimanche", "creneau": "08:00-09:30"},
+    {"module": "Bases de données", "type": "TD", "specialite": "Informatique", "niveau": "L3", "section": "A", "enseignant": "prof1@pui.dz", "salle": "B05", "jour": "lundi", "creneau": "08:00-09:30"},
+    {"module": "Analyse 2", "type": "TD", "specialite": "Mathématiques", "niveau": "L2", "section": "A", "enseignant": "prof6@pui.dz", "salle": "B02", "jour": "lundi", "creneau": "08:00-09:30"}
+  ],
+  "calendrier": {
+    "annee_universitaire": "2026-2027",
+    "semestre_actif": "S1",
+    "semestres": {
+      "S1": {
+        "debut": "2026-09-20",
+        "fin": "2027-01-21",
+        "jours_feries": ["2026-11-01", "2027-01-12"],
+        "examens": {"debut": "2027-01-24", "fin": "2027-02-04"},
+        "ramadan": null
+      },
+      "S2": {
+        "debut": "2027-02-07",
+        "fin": "2027-06-17",
+        "jours_feries": ["2027-05-01"],
+        "examens": {"debut": "2027-06-20", "fin": "2027-07-01"},
+        "ramadan": {
+          "debut": "2027-02-08",
+          "fin": "2027-03-09",
+          "creneaux": ["08:00-09:30", "09:35-11:05", "11:10-12:40", "12:45-14:15", "14:20-15:50"]
+        }
+      }
+    }
+  }
+}

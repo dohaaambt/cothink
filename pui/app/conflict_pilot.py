@@ -68,10 +68,12 @@ def conflits_edt(db: Session, departement_id: int) -> list[str]:
 
 
 def generer_propositions(db: Session, departement_id: int, jours: list[str],
-                         creneaux: list[str]) -> list[dict]:
+                         creneaux: list[str], nouvelle_seance: Seance | None = None) -> list[dict]:
     seances = (db.query(Seance).join(Module)
                .filter(Module.departement_id == departement_id, Seance.statut == "brouillon")
                .order_by(Seance.id).all())
+    if nouvelle_seance is not None:
+        seances.append(nouvelle_seance)
     if not seances:
         return []
 
@@ -159,13 +161,17 @@ def generer_propositions(db: Session, departement_id: int, jours: list[str],
         for seance in seances:
             _, jour, creneau, salle = proposition["placements"][seance.id]
             placements.append({
-                "seance_id": seance.id,
+                "seance_id": None if seance.id < 0 else seance.id,
+                "est_nouvelle": seance.id < 0,
                 "module": seance.module.intitule,
                 "type": seance.type,
                 "jour": jour,
                 "creneau": creneau,
                 "salle_id": salle.id,
                 "salle": salle.code,
+                "module_id": seance.module_id,
+                "groupe_id": seance.groupe_id,
+                "enseignant_id": seance.enseignant_id,
                 "ancien_jour": seance.jour,
                 "ancien_creneau": seance.creneau,
                 "ancienne_salle": seance.salle.code,

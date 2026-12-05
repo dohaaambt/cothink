@@ -1,7 +1,7 @@
 """Le scénario de démo imposé, de bout en bout."""
 from conftest import avec, connexion
 from app.database import SessionLocal
-from app.models import Departement, Presence, Salle, Seance, Utilisateur
+from app.models import Departement, Presence, Salle, Seance, SeanceDatee, Utilisateur
 from app.routers.m2_presences import creer_token_qr
 
 PDF = ("justif.pdf", b"%PDF-1.4 justificatif", "application/pdf")
@@ -32,6 +32,7 @@ def test_scenario(client):
     avec(client, connexion(client, "chef.info@pui.dz"))
     r = client.post("/edt/seances", data=form())
     assert r.status_code == 409 and "Conflit enseignant" in r.text
+    assert "Proposition 3" in r.text  # les alternatives sont affichées directement sur /edt
     r = client.post("/edt/seances", data=form(salle_id=salle("B01"), enseignant_id=uid("prof3@pui.dz")))
     assert r.status_code == 409 and "salle B01" in r.text
     # salle en maintenance (R13)
@@ -44,6 +45,8 @@ def test_scenario(client):
     assert "Algorithmique" not in client.get("/edt").text
     avec(client, connexion(client, "chef.info@pui.dz"))
     assert client.post("/edt/publier").status_code == 303
+    with SessionLocal() as db:
+        assert db.query(SeanceDatee).count() > 0
     r = client.post("/edt/seances", data=form(jour="mardi"))  # verrouillé
     assert r.status_code == 403 and "verrouillé" in r.text
     avec(client, connexion(client, "etudiant1@pui.dz"))

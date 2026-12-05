@@ -1,12 +1,48 @@
 {% extends "base.html" %}
-{% block titre %}Accueil{% endblock %}
+{% block titre %}Tableau de bord{% endblock %}
 {% block contenu %}
+<p class="eyebrow">Tableau de bord · Campus PUI</p>
 <h1>Bonjour, {{ user.nom }}</h1>
 <p class="intro">{{ user.profil_libelle }}. {{ texte }}</p>
-<div class="carte">
-  <h2>Dernières notifications</h2>
+
+<section class="dashboard-grid" aria-label="Accès rapides">
+  {% if user.profil == 'A1' %}
+  <a class="action-card" href="/edt"><span class="action-kicker">Planning</span><strong>Mon emploi du temps</strong><span>Consulter les séances et les examens publiés.</span><b>Ouvrir le planning <span aria-hidden="true">→</span></b></a>
+  <a class="action-card" href="/presences"><span class="action-kicker">Suivi</span><strong>Mes absences</strong><span>Voir mes absences et déposer un justificatif.</span><b>Voir le suivi <span aria-hidden="true">→</span></b></a>
+  <a class="action-card" href="/ressources"><span class="action-kicker">Cours</span><strong>Ressources pédagogiques</strong><span>Retrouver les documents par module.</span><b>Parcourir les ressources <span aria-hidden="true">→</span></b></a>
+  {% elif user.profil == 'A2' %}
+  <a class="action-card" href="/presences"><span class="action-kicker">Aujourd'hui</span><strong>Faire l'appel</strong><span>Accéder à vos séances publiées et à l'appel QR.</span><b>Ouvrir les présences <span aria-hidden="true">→</span></b></a>
+  <a class="action-card" href="/edt"><span class="action-kicker">Planning</span><strong>Mon emploi du temps</strong><span>Consulter vos séances et vos examens.</span><b>Voir le planning <span aria-hidden="true">→</span></b></a>
+  <a class="action-card" href="/ressources"><span class="action-kicker">Cours</span><strong>Ressources pédagogiques</strong><span>Déposer ou mettre à jour un document de cours.</span><b>Gérer les ressources <span aria-hidden="true">→</span></b></a>
+  {% elif user.profil == 'N1' %}
+  <a class="action-card" href="/edt"><span class="action-kicker">Organisation</span><strong>Emploi du temps et EMD</strong><span>Vérifier les conflits, proposer des créneaux et publier le planning.</span><b>Gérer le planning <span aria-hidden="true">→</span></b></a>
+  <a class="action-card" href="/fairload"><span class="action-kicker">Équipe</span><strong>Charge enseignante · FairLoad</strong><span>Comparer les charges et examiner les rééquilibrages proposés.</span><b>Ouvrir FairLoad <span aria-hidden="true">→</span></b></a>
+  <a class="action-card" href="/presences"><span class="action-kicker">Accompagnement</span><strong>Présences et justificatifs</strong><span>Suivre les seuils et traiter les demandes.</span><b>Gérer les présences <span aria-hidden="true">→</span></b></a>
+  {% elif user.profil in ('N2', 'N3') %}
+  <a class="action-card" href="/edt"><span class="action-kicker">Planning</span><strong>Emploi du temps et examens</strong><span>Consulter les séances et les calendriers publiés.</span><b>Ouvrir le planning <span aria-hidden="true">→</span></b></a>
+  <a class="action-card" href="/fairload"><span class="action-kicker">Pilotage</span><strong>Charge enseignante · FairLoad</strong><span>Consulter la répartition des séances par département.</span><b>Consulter FairLoad <span aria-hidden="true">→</span></b></a>
+  <a class="action-card" href="/presences"><span class="action-kicker">Suivi</span><strong>Présences</strong><span>Consulter les justificatifs et indicateurs accessibles à votre profil.</span><b>Consulter les présences <span aria-hidden="true">→</span></b></a>
+  {% else %}
+  <a class="action-card" href="/edt"><span class="action-kicker">Planning</span><strong>Emploi du temps</strong><span>Consulter l'organisation pédagogique du campus.</span><b>Ouvrir le planning <span aria-hidden="true">→</span></b></a>
+  {% endif %}
+</section>
+
+<section class="carte dashboard-notifications" aria-labelledby="titre-notifications">
+  <div class="section-heading">
+    <div><p class="eyebrow">À ne pas manquer</p><h2 id="titre-notifications">Notifications récentes</h2></div>
+    <a class="btn clair petit" href="/notifications">Tout voir</a>
+  </div>
   {% if dernieres %}
-  <table>{% for n in dernieres %}<tr class="{{ '' if n.lue else 'non-lue' }}"><td>{% if n.lien %}<a href="{{ n.lien }}">{{ n.message }}</a>{% else %}{{ n.message }}{% endif %}</td><td>{{ n.date.strftime('%d/%m %H:%M') }}</td></tr>{% endfor %}</table>
-  {% else %}<p>Aucune notification pour le moment.</p>{% endif %}
-</div>
+  <div class="notification-list">
+    {% for n in dernieres %}
+    <article class="notification-item {{ '' if n.lue else 'non-lue' }}">
+      <span class="notification-dot {{ 'lu' if n.lue else '' }}" aria-hidden="true"></span>
+      <div>{% if n.lien %}<a href="{{ n.lien }}">{{ n.message }}</a>{% else %}{{ n.message }}{% endif %}
+        <small>{{ n.date.strftime('%d/%m/%Y à %H:%M') }}</small>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}<p class="empty-state">Aucune notification pour le moment.</p>{% endif %}
+</section>
 {% endblock %}

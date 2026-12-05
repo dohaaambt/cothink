@@ -13,6 +13,14 @@ uvicorn app.main:app --reload
 La base (SQLite `pui.db`) et les données de démo sont créées au premier démarrage.
 Réinitialiser : `python -m app.seed --reset`. Tests : `pytest`. Swagger : `/docs`.
 
+### Démo M1 avec calendrier et conflits synthétiques
+Depuis le dossier `pui`, lancer `python -m app.seed --demo-conflits` pour ajouter le kit M1 à une base existante : 12 salles (dont une en maintenance) et 5 conflits intentionnels, sans effacer vos données. Sur une base neuve, la commande crée aussi les comptes et données de base. Pour repartir de zéro : `python -m app.seed --reset --demo-conflits`.
+
+Le calendrier dans `app/data/m1_demo.json` est un **exemple synthétique 2026-2027**, pas un calendrier officiel : dates de semestre, jours fériés, période d'examens et Ramadan doivent être vérifiés et modifiés selon les informations de l'université. Lors de la publication, l'application génère les dates de chaque séance récurrente, en excluant les jours fériés configurés et en appliquant les créneaux Ramadan fournis. Sur la même page EDT, le chef peut aussi planifier et publier les EMD ; l'application contrôle les dates, salles, groupes et enseignants, et propose des créneaux alternatifs. La période affichée vient du même fichier synthétique.
+
+### M0 FairLoad
+Le menu **Charge enseignante (M0)** compare les heures hebdomadaires des séances récurrentes du semestre actif, ainsi que les volumes CM/TD/TP déclarés dans les modules (affichés séparément). FairLoad propose des transferts de séances brouillon vers un enseignant libre seulement s'ils réduisent l'écart de charge. Le chef N1 doit confirmer chaque changement ; N2 et N3 consultent les résultats. Les compétences par module n'étant pas enregistrées, le chef doit aussi valider la pertinence pédagogique de la proposition.
+
 Les bases existantes reçoivent automatiquement la colonne `salles.type_salle` au démarrage. La migration conserve les données; elle classe les salles de 100 places ou plus comme amphithéâtres, les autres comme salles de TD, et reconnaît les laboratoires indiqués dans `equipements`.
 
 ## Comptes de démo (mot de passe : `demo1234`)
@@ -27,7 +35,7 @@ Les bases existantes reçoivent automatiquement la colonne `salles.type_salle` a
 | Rectorat N3 | rectorat@pui.dz |
 | Personnel ATS | ats@pui.dz |
 
-Salles B01 à B10 ; **B10 est en maintenance** (mock R13). B01 et les salles de capacité 120 sont des amphithéâtres, B08 est le laboratoire de démonstration et les autres sont des salles de TD.
+Salles B01 à B12 ; **B10 est en maintenance** (mock R13). B01, B03, B06 et B09 sont des amphithéâtres, B08 et B11 des laboratoires, les autres des salles de TD.
 
 ## Organisation du code
 ```
@@ -39,6 +47,7 @@ app/
   templating.py    render() : injecte menu par rôle + compteur de notifications
   routers/
     auth.py, pages.py, notifications.py, ressources.py   (P1)
+    m0_fairload.py  M0 charge enseignante
     m1_edt.py        M1 emploi du temps + mock R13 (P2)
     m2_presences.py  M2 présences, QR, justificatifs (P3)
     progres.py       mock PROGRES idempotent (bonus)
@@ -46,7 +55,7 @@ app/
 ```
 
 ## Scénario de démo (7 min)
-1. `chef.info@pui.dz` : Emploi du temps > créer une séance en conflit (prof1 dimanche 08:00-09:30) : refusée. Salle B10 : refusée (maintenance). Ouvrir ConflictPilot, comparer les propositions, en appliquer une puis **Publier**.
+1. Après `python -m app.seed --demo-conflits`, `chef.info@pui.dz` : Emploi du temps > les séances du scénario déclenchent cinq conflits (enseignant, salle et groupe). Les propositions ConflictPilot sont affichées sur la même page. En appliquer une, puis **Publier** : les dates récurrentes se calculent avec le calendrier de démonstration.
 2. `prof1@pui.dz` : Présences > Appel par QR Code. Sur téléphone (même Wi-Fi, ouvrir le portail via l'IP du PC, pas localhost), `etudiant1@pui.dz` scanne.
 3. Enseignant : vérifier l'appel, décocher un absent, enregistrer : l'alerte de seuil part.
 4. L'étudiant absent dépose un justificatif ; `chef.info@pui.dz` l'accepte ; le taux est recalculé.

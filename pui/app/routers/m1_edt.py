@@ -1,5 +1,6 @@
 """M1 - Emploi du temps (E-01 à E-06, W1) + mock R13 (E-03)."""
 import os
+from datetime import date as Date, timedelta
 import httpx
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
@@ -8,7 +9,8 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..conflict_pilot import conflits_edt, erreurs_salle, generer_propositions
 from ..deps import get_current_user, require_role
-from ..models import Groupe, JournalAction, Module, Salle, Seance, Utilisateur
+from ..m1_calendrier import charger_calendrier, dates_seance, periode_examens
+from ..models import Examen, Groupe, JournalAction, Module, Salle, Seance, SeanceDatee, Utilisateur
 from ..services import journaliser, notifier
 from ..templating import render
 from .m3_absences_ens import annulations_a_venir
@@ -17,7 +19,7 @@ router = APIRouter(tags=["M1 Emploi du temps"])
 JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi"]
 CRENEAUX = ["08:00-09:30", "09:40-11:10", "11:20-12:50", "13:00-14:30", "14:40-16:10"]
 TYPES = ["CM", "TD", "TP"]
-SEMESTRE = "S1"
+SEMESTRE = charger_calendrier()["semestre_actif"]
 R13_URL = os.getenv("R13_URL")  # vide = mock appelé en interne ; sinon appel HTTP (mode dégradé si échec)
 
 
@@ -78,13 +80,101 @@ def seances_visibles(db, user):
     return sorted(q.all(), key=lambda s: (JOURS.index(s.jour), s.creneau))
 
 
-def _page(request, user, db, erreurs=None, status=200):
+def examens_visibles(db, user):
+    q = db.query(Examen).filter(Examen.semestre == SEMESTRE)
+    if user.profil == "N1":
+        q = q.join(Module).filter(Module.departement_id == user.departement_id)
+    else:
+        q = q.filter(Examen.statut == "publie")
+        if user.profil == "A1":
+            q = q.filter(Examen.groupe_id == user.groupe_id)
+        elif user.profil == "A2":
+            q = q.filter(Examen.enseignant_id == user.id)
+    return q.order_by(Examen.date, Examen.creneau).all()
+
+
+def _erreurs_examen(examen, examens, occurrences, periode):
+    debut, fin = periode
+    erreurs = []
+    if not debut <= examen.date <= fin:
+        erreurs.append(f"La date doit être comprise entre {debut:%d/%m/%Y} et {fin:%d/%m/%Y}.")
+    erreurs.extend(erreurs_salle(examen, examen.salle))
+    for autre in examens:
+        if (autre.id == examen.id or autre.semestre != examen.semestre
+                or autre.date != examen.date or autre.creneau != examen.creneau):
+            continue
+        if autre.enseignant_id == examen.enseignant_id:
+            erreurs.append(f"Conflit enseignant : {autre.enseignant.nom} a déjà un examen à ce créneau.")
+        if autre.salle_id == examen.salle_id:
+            erreurs.append(f"Conflit salle : {autre.salle.code} est déjà occupée à ce créneau.")
+        if autre.groupe_id == examen.groupe_id:
+            erreurs.append(f"Conflit groupe : {autre.groupe.nom} a déjà un examen à ce créneau.")
+    for occurrence in occurrences:
+        if (occurrence.statut == "annulee" or occurrence.date != examen.date
+                or occurrence.creneau != examen.creneau):
+            continue
+        seance = occurrence.seance
+        if seance.enseignant_id == examen.enseignant_id:
+            erreurs.append(f"Conflit enseignant : {seance.enseignant.nom} a cours à ce créneau.")
+        if seance.salle_id == examen.salle_id:
+            erreurs.append(f"Conflit salle : {seance.salle.code} a cours à ce créneau.")
+        if seance.groupe_id == examen.groupe_id:
+            erreurs.append(f"Conflit groupe : {seance.groupe.nom} a cours à ce créneau.")
+    return erreurs
+
+
+def erreurs_examen(db, examen):
+    examens = db.query(Examen).filter_by(semestre=examen.semestre).all()
+    occurrences = (db.query(SeanceDatee).join(Seance)
+                   .filter(Seance.semestre == examen.semestre).all())
+    return _erreurs_examen(examen, examens, occurrences, periode_examens(examen.semestre))
+
+
+def proposer_dates_examen(db, examen):
+    debut, fin = periode_examens(examen.semestre)
+    examens = db.query(Examen).filter_by(semestre=examen.semestre).all()
+    occurrences = (db.query(SeanceDatee).join(Seance)
+                   .filter(Seance.semestre == examen.semestre).all())
+    salles = db.query(Salle).filter(Salle.statut != "maintenance").order_by(Salle.code).all()
+    propositions = []
+    jour = debut
+    while jour <= fin:
+        for creneau in CRENEAUX:
+            for salle in salles:
+                essai = Examen(
+                    module_id=examen.module_id, module=examen.module, type=examen.type,
+                    groupe_id=examen.groupe_id, groupe=examen.groupe,
+                    enseignant_id=examen.enseignant_id, enseignant=examen.enseignant,
+                    salle_id=salle.id, salle=salle, date=jour, creneau=creneau,
+                    semestre=examen.semestre,
+                )
+                if _erreurs_examen(essai, examens, occurrences, (debut, fin)):
+                    continue
+                changements = int(jour != examen.date) + int(creneau != examen.creneau)
+                changements += int(salle.id != examen.salle_id)
+                propositions.append((changements, jour, creneau, salle))
+        jour += timedelta(days=1)
+    propositions.sort(key=lambda p: (p[0], p[1], CRENEAUX.index(p[2]), p[3].code))
+    return [
+        {"changements": changements, "date": jour, "creneau": creneau, "salle": salle.code,
+         "salle_id": salle.id}
+        for changements, jour, creneau, salle in propositions[:3]
+    ]
+
+
+def _page(request, user, db, erreurs=None, status=200, propositions=None, nouvelle=None,
+          propositions_examens=None, nouvel_examen=None):
     seances = seances_visibles(db, user)
+    examens = examens_visibles(db, user)
     grille = {}
     for s in seances:
         grille.setdefault(f"{s.jour}|{s.creneau}", []).append(s)
     ctx = dict(seances=seances, grille=grille, annulees=annulations_a_venir(db, [s.id for s in seances]), jours=JOURS, creneaux=CRENEAUX, erreurs=erreurs,
+               semestre=SEMESTRE, examens=examens,
+               periode_examens=periode_examens(SEMESTRE),
                info=request.query_params.get("info"), types=TYPES)
+    ctx.update(propositions=propositions, nouvelle=nouvelle,
+               propositions_examens=propositions_examens, nouvel_examen=nouvel_examen)
     if user.profil == "N1":
         nb_b = sum(1 for s in seances if s.statut == "brouillon")
         nb_p = len(seances) - nb_b
@@ -100,7 +190,8 @@ def _page(request, user, db, erreurs=None, status=200):
             modules=db.query(Module).filter_by(departement_id=user.departement_id).all(),
             groupes=db.query(Groupe).filter_by(departement_id=user.departement_id).all(),
             profs=db.query(Utilisateur).filter_by(profil="A2").order_by(Utilisateur.nom).all(),
-            salles=db.query(Salle).order_by(Salle.code).all(), nb_brouillons=nb_b)
+            salles=db.query(Salle).order_by(Salle.code).all(), nb_brouillons=nb_b,
+            nb_examens_brouillon=sum(1 for e in examens if e.statut == "brouillon"))
     return render(request, "edt.html", user, db, status_code=status, **ctx)
 
 
@@ -108,6 +199,126 @@ def _page(request, user, db, erreurs=None, status=200):
 @router.get("/edt")
 def edt(request: Request, user=Depends(get_current_user), db: Session = Depends(get_db)):
     return _page(request, user, db)
+
+
+@router.post("/edt/examens")
+def creer_examen(request: Request, module_id: int = Form(...), type: str = Form(...),
+                 groupe_id: int = Form(...), enseignant_id: int = Form(...),
+                 salle_id: int = Form(...), date_iso: str = Form(..., alias="date"),
+                 creneau: str = Form(...), user=Depends(require_role("N1")),
+                 db: Session = Depends(get_db)):
+    module, groupe = db.get(Module, module_id), db.get(Groupe, groupe_id)
+    prof, salle = db.get(Utilisateur, enseignant_id), db.get(Salle, salle_id)
+    try:
+        date_examen = Date.fromisoformat(date_iso)
+    except ValueError:
+        return _page(request, user, db, ["Date d'examen invalide."], 400)
+    if (not (module and groupe and prof and salle)
+            or module.departement_id != user.departement_id
+            or groupe not in module.groupes or prof.profil != "A2"
+            or type not in TYPES or creneau not in CRENEAUX):
+        return _page(request, user, db, ["Données invalides : vérifiez les champs de l'examen."], 400)
+
+    examen = Examen(
+        module_id=module.id, module=module, type=type, groupe_id=groupe.id, groupe=groupe,
+        enseignant_id=prof.id, enseignant=prof, salle_id=salle.id, salle=salle,
+        date=date_examen, creneau=creneau, semestre=SEMESTRE,
+    )
+    erreurs = erreurs_examen(db, examen)
+    if erreurs:
+        valeurs = dict(module_id=module.id, type=type, groupe_id=groupe.id,
+                       enseignant_id=prof.id, salle_id=salle.id, date=date_iso,
+                       creneau=creneau)
+        return _page(request, user, db, erreurs, 409,
+                     propositions_examens=proposer_dates_examen(db, examen),
+                     nouvel_examen=valeurs)
+    db.add(examen)
+    db.commit()
+    journaliser(db, user, "creation_examen", f"{module.intitule} {date_examen:%d/%m/%Y} {creneau}")
+    return RedirectResponse("/edt?info=Examen enregistré.", status_code=303)
+
+
+@router.post("/edt/examens/appliquer")
+def appliquer_proposition_examen(request: Request, index: int = Form(...),
+                                 module_id: int = Form(...), type: str = Form(...),
+                                 groupe_id: int = Form(...), enseignant_id: int = Form(...),
+                                 salle_id: int = Form(...), date_iso: str = Form(..., alias="date"),
+                                 creneau: str = Form(...), user=Depends(require_role("N1")),
+                                 db: Session = Depends(get_db)):
+    module, groupe = db.get(Module, module_id), db.get(Groupe, groupe_id)
+    prof, salle = db.get(Utilisateur, enseignant_id), db.get(Salle, salle_id)
+    try:
+        date_examen = Date.fromisoformat(date_iso)
+    except ValueError:
+        raise HTTPException(400, "Date d'examen invalide.")
+    if (not (module and groupe and prof and salle)
+            or module.departement_id != user.departement_id
+            or groupe not in module.groupes or prof.profil != "A2"
+            or type not in TYPES or creneau not in CRENEAUX):
+        raise HTTPException(400, "L'examen proposé n'est plus valide.")
+    examen = Examen(
+        module_id=module.id, module=module, type=type, groupe_id=groupe.id, groupe=groupe,
+        enseignant_id=prof.id, enseignant=prof, salle_id=salle.id, salle=salle,
+        date=date_examen, creneau=creneau, semestre=SEMESTRE,
+    )
+    propositions = proposer_dates_examen(db, examen)
+    if index < 0 or index >= len(propositions):
+        return _page(request, user, db, ["Cette proposition n'est plus disponible."], 409)
+    proposition = propositions[index]
+    examen.date = proposition["date"]
+    examen.creneau = proposition["creneau"]
+    examen.salle_id = proposition["salle_id"]
+    examen.salle = db.get(Salle, proposition["salle_id"])
+    erreurs = erreurs_examen(db, examen)
+    if erreurs:
+        return _page(request, user, db, erreurs, 409)
+    db.add(examen)
+    db.commit()
+    journaliser(db, user, "creation_examen", f"{module.intitule} {examen.date:%d/%m/%Y} {examen.creneau}")
+    return RedirectResponse("/edt?info=Proposition d'examen appliquée.", status_code=303)
+
+
+@router.post("/edt/examens/{examen_id}/supprimer")
+def supprimer_examen(examen_id: int, request: Request, user=Depends(require_role("N1")),
+                     db: Session = Depends(get_db)):
+    examen = db.get(Examen, examen_id)
+    if not examen or examen.module.departement_id != user.departement_id:
+        raise HTTPException(404, "Examen introuvable.")
+    if examen.statut != "brouillon":
+        return _page(request, user, db, ["Examen publié : suppression impossible."], 403)
+    db.delete(examen)
+    db.commit()
+    return RedirectResponse("/edt?info=Examen supprimé.", status_code=303)
+
+
+@router.post("/edt/examens/publier")
+def publier_examens(request: Request, user=Depends(require_role("N1")),
+                    db: Session = Depends(get_db)):
+    brouillons = (db.query(Examen).join(Module).filter(
+        Module.departement_id == user.departement_id,
+        Examen.semestre == SEMESTRE, Examen.statut == "brouillon",
+    ).all())
+    if not brouillons:
+        return _page(request, user, db, ["Aucun examen à publier."], 400)
+    tous_examens = db.query(Examen).filter_by(semestre=SEMESTRE).all()
+    occurrences = (db.query(SeanceDatee).join(Seance)
+                   .filter(Seance.semestre == SEMESTRE).all())
+    periode = periode_examens(SEMESTRE)
+    erreurs = []
+    for examen in brouillons:
+        erreurs.extend(_erreurs_examen(examen, tous_examens, occurrences, periode))
+    if erreurs:
+        return _page(request, user, db, erreurs, 409)
+
+    concernes = set()
+    for examen in brouillons:
+        examen.statut = "publie"
+        concernes.add(examen.enseignant_id)
+        concernes.update(etudiant.id for etudiant in examen.groupe.etudiants)
+    db.commit()
+    notifier(db, concernes, f"Les examens du semestre {SEMESTRE} sont publiés.", "/edt")
+    journaliser(db, user, "publication_examens", f"dept {user.departement_id}")
+    return RedirectResponse(f"/edt?info={len(brouillons)} examen(s) publié(s).", status_code=303)
 
 
 @router.post("/edt/seances")
@@ -121,12 +332,16 @@ def creer_seance(request: Request, module_id: int = Form(...), type: str = Form(
     module, groupe, salle = db.get(Module, module_id), db.get(Groupe, groupe_id), db.get(Salle, salle_id)
     prof = db.get(Utilisateur, enseignant_id)
     if (not (module and groupe and salle and prof) or module.departement_id != user.departement_id
-            or prof.profil != "A2" or jour not in JOURS or creneau not in CRENEAUX or type not in TYPES):
+            or groupe not in module.groupes or prof.profil != "A2"
+            or jour not in JOURS or creneau not in CRENEAUX or type not in TYPES):
         return _page(request, user, db, ["Données invalides : vérifiez les champs du formulaire."], 400)
 
     erreurs = detecter_conflits(db, prof.id, salle.id, groupe.id, jour, creneau)
-    candidate = Seance(module=module, type=type, groupe=groupe, enseignant=prof, salle=salle,
-                       jour=jour, creneau=creneau, semestre=SEMESTRE)
+    candidate = Seance(
+        id=-1, module_id=module.id, module=module, type=type,
+        groupe_id=groupe.id, groupe=groupe, enseignant_id=prof.id, enseignant=prof,
+        salle_id=salle.id, salle=salle, jour=jour, creneau=creneau, semestre=SEMESTRE,
+    )
     erreurs.extend(erreurs_salle(candidate, salle))
     dispo = verifier_r13(db, salle, jour, creneau)
     info = None
@@ -135,7 +350,10 @@ def creer_seance(request: Request, module_id: int = Form(...), type: str = Form(
     elif not dispo["disponible"]:
         erreurs.append(f"Salle {salle.code} refusée par R13 : indisponible ({dispo['motif']}).")
     if erreurs:
-        return _page(request, user, db, erreurs, 409)
+        propositions = generer_propositions(db, user.departement_id, JOURS, CRENEAUX, candidate)
+        nouvelle = dict(module_id=module.id, type=type, groupe_id=groupe.id,
+                        enseignant_id=prof.id, salle_id=salle.id, jour=jour, creneau=creneau)
+        return _page(request, user, db, erreurs, 409, propositions, nouvelle)
 
     s = Seance(module_id=module.id, type=type, groupe_id=groupe.id, enseignant_id=prof.id,
                salle_id=salle.id, jour=jour, creneau=creneau, semestre=SEMESTRE)
@@ -166,42 +384,84 @@ def publier(request: Request, user=Depends(require_role("N1")), db: Session = De
                                                         Seance.statut == "brouillon").all())
     if not brouillons:
         return _page(request, user, db, ["Aucune séance à publier."], 400)
+    try:
+        dates = {s.id: dates_seance(s, JOURS, CRENEAUX) for s in brouillons}
+    except ValueError as exc:
+        return _page(request, user, db, [f"Calendrier invalide : {exc}"], 400)
+    if any(not occurrences for occurrences in dates.values()):
+        return _page(request, user, db, ["Aucune date de séance dans la période configurée."], 400)
+
     concernes = set()
     for s in brouillons:
+        db.add_all(SeanceDatee(seance_id=s.id, date=jour, creneau=creneau)
+                   for jour, creneau in dates[s.id])
         s.statut = "publiee"
         concernes.add(s.enseignant_id)
         concernes.update(e.id for e in s.groupe.etudiants)
     db.commit()
-    notifier(db, concernes, "L'emploi du temps du semestre S1 est publié.", "/edt")
+    notifier(db, concernes, f"L'emploi du temps du semestre {SEMESTRE} est publié.", "/edt")
     journaliser(db, user, "publication_edt", f"dept {user.departement_id}")
     return RedirectResponse(f"/edt?info=Emploi du temps publié ({len(brouillons)} séances) et verrouillé.", status_code=303)
 
 
-@router.get("/edt/optimisation")
+@router.post("/edt/optimisation")
 def optimisation(request: Request, user=Depends(require_role("N1")), db: Session = Depends(get_db)):
     if edt_verrouille(db, user.departement_id):
         raise HTTPException(403, "L'emploi du temps est publié et verrouillé.")
     propositions = generer_propositions(db, user.departement_id, JOURS, CRENEAUX)
-    return render(request, "conflict_pilot.html", user, db, propositions=propositions)
+    return _page(request, user, db, propositions=propositions)
 
 
 @router.post("/edt/optimisation/appliquer")
-def appliquer_optimisation(index: int = Form(...), user=Depends(require_role("N1")),
+def appliquer_optimisation(request: Request, index: int = Form(...),
+                           module_id: int | None = Form(None), type: str | None = Form(None),
+                           groupe_id: int | None = Form(None), enseignant_id: int | None = Form(None),
+                           salle_id: int | None = Form(None), jour: str | None = Form(None),
+                           creneau: str | None = Form(None), user=Depends(require_role("N1")),
                            db: Session = Depends(get_db)):
     if edt_verrouille(db, user.departement_id):
         raise HTTPException(403, "L'emploi du temps est publié et verrouillé.")
-    propositions = generer_propositions(db, user.departement_id, JOURS, CRENEAUX)
+    valeurs_nouvelle = (module_id, type, groupe_id, enseignant_id, salle_id, jour, creneau)
+    candidate = None
+    if any(valeur is not None for valeur in valeurs_nouvelle):
+        if any(valeur is None for valeur in valeurs_nouvelle):
+            raise HTTPException(400, "Informations incomplètes pour la séance refusée.")
+        module, groupe = db.get(Module, module_id), db.get(Groupe, groupe_id)
+        prof, salle = db.get(Utilisateur, enseignant_id), db.get(Salle, salle_id)
+        if (not (module and groupe and prof and salle)
+                or module.departement_id != user.departement_id
+                or groupe not in module.groupes or prof.profil != "A2" or type not in TYPES
+                or jour not in JOURS or creneau not in CRENEAUX):
+            raise HTTPException(400, "La séance proposée n'est plus valide.")
+        candidate = Seance(
+            id=-1, module_id=module.id, module=module, type=type,
+            groupe_id=groupe.id, groupe=groupe, enseignant_id=prof.id, enseignant=prof,
+            salle_id=salle.id, salle=salle, jour=jour, creneau=creneau, semestre=SEMESTRE,
+        )
+    propositions = generer_propositions(db, user.departement_id, JOURS, CRENEAUX, candidate)
     if index < 0 or index >= len(propositions):
-        raise HTTPException(409, "Cette proposition n'est plus disponible; relancez ConflictPilot.")
+        return _page(request, user, db, ["Cette proposition n'est plus disponible. Relancez les suggestions."],
+                     409)
     proposition = propositions[index]
-    seances = {s.id: s for s in db.query(Seance).filter(
-        Seance.id.in_([p["seance_id"] for p in proposition["placements"]])
-    ).all()}
+    ids = [p["seance_id"] for p in proposition["placements"] if not p["est_nouvelle"]]
+    seances = {s.id: s for s in db.query(Seance).filter(Seance.id.in_(ids)).all()} if ids else {}
     for placement in proposition["placements"]:
-        seance = seances[placement["seance_id"]]
-        seance.jour = placement["jour"]
-        seance.creneau = placement["creneau"]
-        seance.salle_id = placement["salle_id"]
+        if placement["est_nouvelle"]:
+            db.add(Seance(
+                module_id=candidate.module_id, type=candidate.type, groupe_id=candidate.groupe_id,
+                enseignant_id=candidate.enseignant_id, salle_id=placement["salle_id"],
+                jour=placement["jour"], creneau=placement["creneau"], semestre=SEMESTRE,
+            ))
+        else:
+            seance = seances[placement["seance_id"]]
+            seance.jour = placement["jour"]
+            seance.creneau = placement["creneau"]
+            seance.salle_id = placement["salle_id"]
+    db.flush()
+    erreurs = conflits_edt(db, user.departement_id)
+    if erreurs:
+        db.rollback()
+        return _page(request, user, db, erreurs, 409)
     db.commit()
     journaliser(db, user, "optimisation_edt", f"proposition {index + 1} appliquée")
     return RedirectResponse("/edt?info=Proposition ConflictPilot appliquée.", status_code=303)

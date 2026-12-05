@@ -1,26 +1,49 @@
 {% extends "base.html" %}
 {% block titre %}Connexion{% endblock %}
 {% block contenu %}
-<div class="connexion">
-<div class="carte">
-  <h1>Connexion</h1>
-  <p class="intro">Portail Universitaire Interactif</p>
-  {% if erreur %}<div class="alerte rouge" role="alert">{{ erreur }}</div>{% endif %}
-  <form method="post" action="/login">
-    <input type="hidden" name="suivant" value="{{ suivant or '/' }}">
-    <label for="email">Adresse e-mail</label>
-    <input id="email" name="email" type="email" required autocomplete="username">
-    <label for="mdp">Mot de passe</label>
-    <input id="mdp" name="mot_de_passe" type="password" required autocomplete="current-password">
-    <p><button class="btn" type="submit">Se connecter</button></p>
-  </form>
-</div>
-<div class="carte">
-  <h2>Comptes de démo</h2>
-  <p class="intro" style="margin:0">Mot de passe : demo1234</p>
-  <div class="rapide">
-  {% for nom, mail in comptes %}<button type="button" class="btn clair" onclick="document.getElementById('email').value='{{ mail }}';document.getElementById('mdp').value='demo1234'">{{ nom }}</button>{% endfor %}
+<div class="auth-layout">
+  <section class="auth-story" aria-labelledby="titre-portail">
+    <a class="auth-brand" href="/" aria-label="Campus PUI">
+      <span class="brand-mark" aria-hidden="true">PU</span>
+      <span>Campus PUI<small class="brand-caption">Portail pédagogique</small></span>
+    </a>
+    <p class="eyebrow">Votre espace universitaire</p>
+    <h1 id="titre-portail">Les services du campus, réunis au même endroit.</h1>
+    <p>Consultez votre emploi du temps, gérez les présences et accédez aux ressources pédagogiques selon votre profil.</p>
+    <div class="auth-features" aria-label="Services disponibles">
+      <span>Emploi du temps et examens</span>
+      <span>Présences et justificatifs</span>
+      <span>Ressources de cours</span>
+    </div>
+  </section>
+
+  <div class="auth-column">
+    <section class="carte auth-card" aria-labelledby="titre-connexion">
+      <p class="eyebrow">Espace sécurisé</p>
+      <h2 id="titre-connexion">Se connecter</h2>
+      <p class="intro">Utilisez les identifiants fournis par votre établissement.</p>
+      {% if erreur %}<div class="alerte rouge" role="alert">{{ erreur }}</div>{% endif %}
+      <form method="post" action="/login">
+        <input type="hidden" name="suivant" value="{{ suivant or '/' }}">
+        <label for="email">Adresse e-mail</label>
+        <input id="email" name="email" type="email" required autocomplete="username" placeholder="nom@universite.dz">
+        <label for="mdp">Mot de passe</label>
+        <input id="mdp" name="mot_de_passe" type="password" required autocomplete="current-password">
+        <button class="btn" type="submit">Accéder au portail</button>
+      </form>
+    </section>
+
+    <details class="auth-demo" open>
+      <summary>Comptes de démonstration</summary>
+      <div class="carte">
+        <p class="intro">Environnement de démonstration · mot de passe : <strong>demo1234</strong></p>
+        <div class="rapide">
+          {% for nom, mail in comptes %}
+          <button type="button" class="btn clair" onclick="document.getElementById('email').value='{{ mail }}';document.getElementById('mdp').value='demo1234'">{{ nom }}</button>
+          {% endfor %}
+        </div>
+      </div>
+    </details>
   </div>
-</div>
 </div>
 {% endblock %}

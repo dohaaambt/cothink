@@ -2,9 +2,81 @@
 {% block titre %}Emploi du temps{% endblock %}
 {% block contenu %}
 <h1>Emploi du temps</h1>
-<p class="intro">Semestre S1{% if user.profil == 'N1' %} : saisie, contrôle des conflits et publication{% endif %}</p>
+<p class="intro">Semestre {{ semestre }}{% if user.profil == 'N1' %} : saisie, contrôle des conflits et publication{% endif %}</p>
 {% if info %}<div class="alerte {{ 'orange' if 'dégradé' in info else 'vert' }}" role="status">{{ info }}</div>{% endif %}
 {% for e in erreurs or [] %}<div class="alerte rouge" role="alert">{{ e }}</div>{% endfor %}
+{% if propositions is not none %}
+<section class="carte" id="propositions-conflict-pilot">
+  <h2>Suggestions de ConflictPilot</h2>
+  {% if propositions %}
+    <p>Les propositions respectent les conflits bloquants. Elles sont classées selon le nombre de changements.</p>
+    {% for proposition in propositions %}
+    <div class="carte">
+      <h3>Proposition {{ loop.index }} — {{ proposition.changements }} changement(s)</h3>
+      <div class="defile">
+        <table>
+          <thead><tr><th>Séance</th><th>Nouveau créneau</th><th>Salle</th><th>Changement</th></tr></thead>
+          <tbody>
+          {% for p in proposition.placements %}
+          <tr>
+            <td>{{ p.module }} {{ p.type }}{% if p.est_nouvelle %} (nouvelle séance){% endif %}</td>
+            <td>{{ p.jour|capitalize }}, {{ p.creneau }}</td>
+            <td>{{ p.salle }}</td>
+            <td>{% if p.jour != p.ancien_jour or p.creneau != p.ancien_creneau or p.salle != p.ancienne_salle %}
+              {{ p.ancien_jour|capitalize }}, {{ p.ancien_creneau }}, salle {{ p.ancienne_salle }}
+            {% else %}Aucun{% endif %}</td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <form method="post" action="/edt/optimisation/appliquer">
+        <input type="hidden" name="index" value="{{ loop.index0 }}">
+        {% if nouvelle %}
+        <input type="hidden" name="module_id" value="{{ nouvelle.module_id }}">
+        <input type="hidden" name="type" value="{{ nouvelle.type }}">
+        <input type="hidden" name="groupe_id" value="{{ nouvelle.groupe_id }}">
+        <input type="hidden" name="enseignant_id" value="{{ nouvelle.enseignant_id }}">
+        <input type="hidden" name="salle_id" value="{{ nouvelle.salle_id }}">
+        <input type="hidden" name="jour" value="{{ nouvelle.jour }}">
+        <input type="hidden" name="creneau" value="{{ nouvelle.creneau }}">
+        {% endif %}
+        <button class="btn" type="submit">Appliquer cette proposition</button>
+      </form>
+    </div>
+    {% endfor %}
+  {% else %}
+    <div class="alerte orange" role="status">Aucune proposition valide trouvée avec les contraintes actuelles.</div>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if propositions_examens is not none %}
+<section class="carte" id="propositions-examens">
+  <h2>Suggestions de créneau pour l'EMD</h2>
+  {% if propositions_examens %}
+    {% for p in propositions_examens %}
+    <div class="carte">
+      <h3>Proposition {{ loop.index }} — {{ p.changements }} changement(s)</h3>
+      <p>{{ p.date.strftime('%d/%m/%Y') }}, {{ p.creneau }}, salle {{ p.salle }}</p>
+      <form method="post" action="/edt/examens/appliquer">
+        <input type="hidden" name="index" value="{{ loop.index0 }}">
+        <input type="hidden" name="module_id" value="{{ nouvel_examen.module_id }}">
+        <input type="hidden" name="type" value="{{ nouvel_examen.type }}">
+        <input type="hidden" name="groupe_id" value="{{ nouvel_examen.groupe_id }}">
+        <input type="hidden" name="enseignant_id" value="{{ nouvel_examen.enseignant_id }}">
+        <input type="hidden" name="salle_id" value="{{ nouvel_examen.salle_id }}">
+        <input type="hidden" name="date" value="{{ nouvel_examen.date }}">
+        <input type="hidden" name="creneau" value="{{ nouvel_examen.creneau }}">
+        <button class="btn" type="submit">Appliquer cette proposition</button>
+      </form>
+    </div>
+    {% endfor %}
+  {% else %}
+    <div class="alerte orange" role="status">Aucune proposition valide dans la période d'examens configurée.</div>
+  {% endif %}
+</section>
+{% endif %}
 
 {% if user.profil == 'N1' %}
 <ol class="etapes" aria-label="Avancement de la publication">
@@ -15,20 +87,45 @@
 {% else %}
 <div class="carte"><h2>Nouvelle séance</h2>
 <p>ConflictPilot cherche des propositions sans conflit, avec une salle adaptée au type et à l'effectif.</p>
-<p><a class="btn clair" href="/edt/optimisation">Proposer des emplois du temps alternatifs</a></p>
+<form method="post" action="/edt/optimisation"><button class="btn clair" type="submit">Proposer des alternatives pour l'emploi du temps</button></form>
 <form method="post" action="/edt/seances"><div class="ligne-form">
-  <div><label for="module_id">Module</label><select id="module_id" name="module_id">{% for m in modules %}<option value="{{ m.id }}">{{ m.intitule }}</option>{% endfor %}</select></div>
-  <div><label for="type">Type</label><select id="type" name="type">{% for t in types %}<option>{{ t }}</option>{% endfor %}</select></div>
-  <div><label for="groupe_id">Groupe</label><select id="groupe_id" name="groupe_id">{% for g in groupes %}<option value="{{ g.id }}">{{ g.nom }}</option>{% endfor %}</select></div>
-  <div><label for="enseignant_id">Enseignant</label><select id="enseignant_id" name="enseignant_id">{% for p in profs %}<option value="{{ p.id }}">{{ p.nom }}</option>{% endfor %}</select></div>
-  <div><label for="salle_id">Salle</label><select id="salle_id" name="salle_id">{% for s in salles %}<option value="{{ s.id }}">{{ s.code }} — {{ s.type_salle }}, {{ s.capacite }} places</option>{% endfor %}</select></div>
-  <div><label for="jour">Jour</label><select id="jour" name="jour">{% for j in jours %}<option>{{ j }}</option>{% endfor %}</select></div>
-  <div><label for="creneau">Créneau</label><select id="creneau" name="creneau">{% for c in creneaux %}<option>{{ c }}</option>{% endfor %}</select></div>
+  <div><label for="module_id">Module</label><select id="module_id" name="module_id">{% for m in modules %}<option value="{{ m.id }}" {% if nouvelle and nouvelle.module_id == m.id %}selected{% endif %}>{{ m.intitule }}</option>{% endfor %}</select></div>
+  <div><label for="type">Type</label><select id="type" name="type">{% for t in types %}<option {% if nouvelle and nouvelle.type == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+  <div><label for="groupe_id">Groupe</label><select id="groupe_id" name="groupe_id">{% for g in groupes %}<option value="{{ g.id }}" {% if nouvelle and nouvelle.groupe_id == g.id %}selected{% endif %}>{{ g.nom }}</option>{% endfor %}</select></div>
+  <div><label for="enseignant_id">Enseignant</label><select id="enseignant_id" name="enseignant_id">{% for p in profs %}<option value="{{ p.id }}" {% if nouvelle and nouvelle.enseignant_id == p.id %}selected{% endif %}>{{ p.nom }}</option>{% endfor %}</select></div>
+  <div><label for="salle_id">Salle</label><select id="salle_id" name="salle_id">{% for s in salles %}<option value="{{ s.id }}" {% if nouvelle and nouvelle.salle_id == s.id %}selected{% endif %}>{{ s.code }} — {{ s.type_salle }}, {{ s.capacite }} places</option>{% endfor %}</select></div>
+  <div><label for="jour">Jour</label><select id="jour" name="jour">{% for j in jours %}<option {% if nouvelle and nouvelle.jour == j %}selected{% endif %}>{{ j }}</option>{% endfor %}</select></div>
+  <div><label for="creneau">Créneau</label><select id="creneau" name="creneau">{% for c in creneaux %}<option {% if nouvelle and nouvelle.creneau == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></div>
 </div><p><button class="btn" type="submit">Enregistrer la séance</button></p></form>
 {% if nb_brouillons %}<form method="post" action="/edt/publier"><button class="btn clair">Publier l'emploi du temps ({{ nb_brouillons }} séances)</button></form>{% endif %}
 </div>
+
+<div class="carte">
+<h2>Planification des examens (EMD)</h2>
+<p>Période configurée : {{ periode_examens[0].strftime('%d/%m/%Y') }} au {{ periode_examens[1].strftime('%d/%m/%Y') }}. Ces dates de démonstration sont synthétiques et à remplacer par le calendrier officiel.</p>
+<form method="post" action="/edt/examens"><div class="ligne-form">
+  <div><label for="module-examen">Module</label><select id="module-examen" name="module_id">{% for m in modules %}<option value="{{ m.id }}" {% if nouvel_examen and nouvel_examen.module_id == m.id %}selected{% endif %}>{{ m.intitule }}</option>{% endfor %}</select></div>
+  <div><label for="type-examen">Type</label><select id="type-examen" name="type">{% for t in types %}<option {% if nouvel_examen and nouvel_examen.type == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+  <div><label for="groupe-examen">Groupe</label><select id="groupe-examen" name="groupe_id">{% for g in groupes %}<option value="{{ g.id }}" {% if nouvel_examen and nouvel_examen.groupe_id == g.id %}selected{% endif %}>{{ g.nom }}</option>{% endfor %}</select></div>
+  <div><label for="enseignant-examen">Enseignant</label><select id="enseignant-examen" name="enseignant_id">{% for p in profs %}<option value="{{ p.id }}" {% if nouvel_examen and nouvel_examen.enseignant_id == p.id %}selected{% endif %}>{{ p.nom }}</option>{% endfor %}</select></div>
+  <div><label for="salle-examen">Salle</label><select id="salle-examen" name="salle_id">{% for s in salles %}<option value="{{ s.id }}" {% if nouvel_examen and nouvel_examen.salle_id == s.id %}selected{% endif %}>{{ s.code }} — {{ s.type_salle }}, {{ s.capacite }} places</option>{% endfor %}</select></div>
+  <div><label for="date-examen">Date</label><input id="date-examen" type="date" name="date" min="{{ periode_examens[0].isoformat() }}" max="{{ periode_examens[1].isoformat() }}" value="{{ nouvel_examen.date if nouvel_examen else periode_examens[0].isoformat() }}" required></div>
+  <div><label for="creneau-examen">Créneau</label><select id="creneau-examen" name="creneau">{% for c in creneaux %}<option {% if nouvel_examen and nouvel_examen.creneau == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></div>
+</div><p><button class="btn" type="submit">Enregistrer l'examen</button></p></form>
+{% if nb_examens_brouillon %}<form method="post" action="/edt/examens/publier"><button class="btn clair">Publier les examens ({{ nb_examens_brouillon }})</button></form>{% endif %}
+</div>
 {% endif %}
 {% endif %}
+
+<div class="carte defile">
+<h2>Examens — semestre {{ semestre }}</h2>
+{% if examens %}
+<table><thead><tr><th>Date</th><th>Créneau</th><th>Module</th><th>Groupe</th><th>Enseignant</th><th>Salle</th><th>Statut</th>{% if user.profil == 'N1' %}<th>Action</th>{% endif %}</tr></thead>
+{% for e in examens %}<tr><td>{{ e.date.strftime('%d/%m/%Y') }}</td><td>{{ e.creneau }}</td><td>{{ e.module.intitule }} {{ e.type }}</td><td>{{ e.groupe.nom }}</td><td>{{ e.enseignant.nom }}</td><td>{{ e.salle.code }}</td><td><span class="badge {{ 'vert' if e.statut == 'publie' else 'orange' }}">{{ 'Publié' if e.statut == 'publie' else 'Brouillon' }}</span></td>
+{% if user.profil == 'N1' %}<td>{% if e.statut == 'brouillon' %}<form method="post" action="/edt/examens/{{ e.id }}/supprimer"><button class="btn clair petit">Supprimer</button></form>{% endif %}</td>{% endif %}</tr>{% endfor %}
+</table>
+{% else %}<p>Aucun examen publié.</p>{% endif %}
+</div>
 
 <div class="bascule" role="group" aria-label="Choix de la vue">
   <button type="button" class="btn clair" id="b-semaine" aria-pressed="true">Vue semaine</button>
@@ -38,6 +135,7 @@
 {% macro cellule(s) %}<div class="seance"><strong>{{ s.module.intitule }}</strong> {{ s.type }}<br>{{ s.groupe.nom }}, salle {{ s.salle.code }}<br>{{ s.enseignant.nom }}
  {% if annulees.get(s.id) %}<span class="badge rouge">Annulée le {{ annulees[s.id].strftime('%d/%m/%Y') }}</span>{% endif %}
  <span class="badge {{ 'vert' if s.statut == 'publiee' else 'orange' }}">{{ 'Publiée' if s.statut == 'publiee' else s.statut|capitalize }}</span>
+ {% if s.occurrences %}<details><summary>{{ s.occurrences|length }} dates planifiées</summary><ul>{% for o in s.occurrences %}<li>{{ o.date.strftime('%d/%m/%Y') }} — {{ o.creneau }}</li>{% endfor %}</ul></details>{% endif %}
  {% if user.profil == 'N1' and s.statut == 'brouillon' %}<form method="post" action="/edt/seances/{{ s.id }}/supprimer" style="margin-top:4px"><button class="btn clair petit">Supprimer</button></form>{% endif %}</div>{% endmacro %}
 
 <div class="carte defile" id="v-semaine">

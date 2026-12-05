@@ -105,6 +105,37 @@ class Seance(Base):
     groupe = relationship("Groupe")
     enseignant = relationship("Utilisateur")
     salle = relationship("Salle")
+    occurrences = relationship("SeanceDatee", back_populates="seance",
+                               order_by="SeanceDatee.date")
+
+
+class SeanceDatee(Base):
+    __tablename__ = "seances_datees"
+    __table_args__ = (UniqueConstraint("seance_id", "date", name="uq_seance_datee_date"),)
+    id = Column(Integer, primary_key=True)
+    seance_id = Column(ForeignKey("seances.id"), nullable=False)
+    date = Column(Date, nullable=False)
+    creneau = Column(String, nullable=False)
+    statut = Column(String, nullable=False, default="prevue")  # prevue / annulee
+    seance = relationship("Seance", back_populates="occurrences")
+
+
+class Examen(Base):
+    __tablename__ = "examens"
+    id = Column(Integer, primary_key=True)
+    module_id = Column(ForeignKey("modules.id"), nullable=False)
+    type = Column(String, nullable=False)  # CM / TD / TP
+    groupe_id = Column(ForeignKey("groupes.id"), nullable=False)
+    enseignant_id = Column(ForeignKey("utilisateurs.id"), nullable=False)
+    salle_id = Column(ForeignKey("salles.id"), nullable=False)
+    date = Column(Date, nullable=False)
+    creneau = Column(String, nullable=False)
+    semestre = Column(String, nullable=False, default="S1")
+    statut = Column(String, nullable=False, default="brouillon")  # brouillon / publie
+    module = relationship("Module")
+    groupe = relationship("Groupe")
+    enseignant = relationship("Utilisateur")
+    salle = relationship("Salle")
 
 
 class AbsenceEnseignant(Base):

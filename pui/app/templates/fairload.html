@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block titre %}Charge enseignante — FairLoad{% endblock %}
+{% block contenu %}
+<h1>M0 — FairLoad</h1>
+<p class="intro">Répartition pédagogique du département {{ departement.nom }} — semestre {{ semestre }}.</p>
+{% if info %}<div class="alerte vert" role="status">{{ info }}</div>{% endif %}
+{% if erreur %}<div class="alerte orange" role="alert">{{ erreur }}</div>{% endif %}
+
+{% if user.profil != 'N1' %}
+<form method="get" action="/fairload" class="carte">
+  <label for="departement_id">Département</label>
+  <select id="departement_id" name="departement_id">{% for d in departements %}
+    <option value="{{ d.id }}" {% if d.id == departement.id %}selected{% endif %}>{{ d.nom }}</option>
+  {% endfor %}</select>
+  <p><button class="btn clair" type="submit">Afficher</button></p>
+</form>
+{% endif %}
+
+<section class="carte">
+  <h2>Charge observée par enseignant</h2>
+  <p>Les heures EDT/semaine sont calculées à partir des séances récurrentes du semestre actif. Le volume catalogue additionne CM, TD et TP des modules dont l'enseignant est responsable ; il n'est pas assimilé à un volume hebdomadaire.</p>
+  <p>Moyenne EDT du département : <strong>{{ "%.2f"|format(charges.moyenne) }} h/semaine</strong>.</p>
+  {% if charges.lignes %}
+  <div class="defile"><table>
+    <thead><tr><th>Enseignant</th><th>Séances hebdomadaires</th><th>Heures EDT/semaine</th><th>Modules responsables</th><th>Volume catalogue</th></tr></thead>
+    <tbody>{% for ligne in charges.lignes %}
+      <tr>
+        <td>{{ ligne.enseignant.nom }}</td>
+        <td>{{ ligne.nombre_seances }}</td>
+        <td>{{ "%.2f"|format(ligne.heures_edt) }} h</td>
+        <td>{{ ligne.nombre_modules }}</td>
+        <td>{{ ligne.volume_modules }} h</td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p>Aucun enseignant trouvé dans ce département.</p>{% endif %}
+</section>
+
+<section class="carte">
+  <h2>Propositions de rééquilibrage</h2>
+  <p>FairLoad cherche des transferts de séances brouillon vers un enseignant libre, qui réduisent l'écart de charge moyenne. Les compétences pédagogiques ne sont pas enregistrées dans la base : chaque proposition doit être vérifiée par le chef. Aucune modification n'est automatique.</p>
+  {% if suggestions %}
+    {% for p in suggestions %}
+    <div class="carte">
+      <h3>{{ p.seance.module.intitule }} — {{ p.seance.type }}, {{ p.seance.groupe.nom }}</h3>
+      <p>{{ p.seance.jour|capitalize }}, {{ p.seance.creneau }} :
+        {{ p.enseignant_actuel.nom }} ({{ "%.2f"|format(p.heures_actuelles) }} h/semaine)
+        vers {{ p.enseignant_cible.nom }} ({{ "%.2f"|format(p.heures_cible) }} h/semaine).
+      </p>
+      <p>Après transfert : {{ "%.2f"|format(p.heures_apres_actuel) }} h et
+        {{ "%.2f"|format(p.heures_apres_cible) }} h/semaine.</p>
+      {% if peut_appliquer %}
+      <form method="post" action="/fairload/appliquer">
+        <input type="hidden" name="seance_id" value="{{ p.seance.id }}">
+        <input type="hidden" name="enseignant_id" value="{{ p.enseignant_cible.id }}">
+        <button class="btn" type="submit">Valider ce transfert</button>
+      </form>
+      {% else %}<span class="badge orange">Consultation seulement</span>{% endif %}
+    </div>
+    {% endfor %}
+  {% else %}
+    <p>Aucun transfert ne réduit actuellement l'écart sans créer de conflit d'enseignant. Vérifiez que des séances sont encore en brouillon.</p>
+  {% endif %}
+</section>
+{% endblock %}
