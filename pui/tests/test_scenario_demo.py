@@ -1,7 +1,7 @@
 """Le scénario de démo imposé, de bout en bout."""
 from conftest import avec, connexion
 from app.database import SessionLocal
-from app.models import Presence, Salle, Seance, Utilisateur
+from app.models import Departement, Presence, Salle, Seance, Utilisateur
 from app.routers.m2_presences import creer_token_qr
 
 PDF = ("justif.pdf", b"%PDF-1.4 justificatif", "application/pdf")
@@ -25,6 +25,9 @@ def form(**kw):
 
 
 def test_scenario(client):
+    with SessionLocal() as db:  # seuil abaissé à 1 pour que l'unique absence du scénario déclenche le préavis
+        db.query(Departement).filter_by(nom="Informatique").one().seuil_absences = 1
+        db.commit()
     # 1. Le chef crée une séance en conflit : refusée avec la ressource nommée
     avec(client, connexion(client, "chef.info@pui.dz"))
     r = client.post("/edt/seances", data=form())
@@ -68,7 +71,7 @@ def test_scenario(client):
     # 4. L'étudiant absent justifie, N1 valide, l'étudiant est notifié
     avec(client, connexion(client, "etudiant2@pui.dz"))
     page = client.get("/presences").text
-    assert "100.0 %" in page and "Alerte" in client.get("/notifications").text  # seuil franchi
+    assert '<span class="badge orange">1</span>' in page and "Préavis" in client.get("/notifications").text  # seuil atteint
     with SessionLocal() as db:
         pid = db.query(Presence).filter_by(etudiant_id=uid("etudiant2@pui.dz"), statut="absent").one().id
     assert client.post(f"/presences/absence/{pid}/justificatif",
@@ -80,7 +83,7 @@ def test_scenario(client):
     assert client.post("/presences/justificatif/1/decision", data={"decision": "accepte"}).status_code == 303
     avec(client, connexion(client, "etudiant2@pui.dz"))
     assert "accepté" in client.get("/notifications").text
-    assert "0.0 %" in client.get("/presences").text  # taux recalculé
+    assert '<span class="badge vert">0</span>' in client.get("/presences").text  # compteur recalculé
 
     # 5. PROGRES idempotent
     avec(client, connexion(client, "chef.info@pui.dz"))

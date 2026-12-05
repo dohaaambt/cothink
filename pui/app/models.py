@@ -26,6 +26,7 @@ class Departement(Base):
     id = Column(Integer, primary_key=True)
     nom = Column(String, nullable=False)
     faculte_id = Column(ForeignKey("facultes.id"))
+    seuil_absences = Column(Integer, default=5)  # CDC M2 : nombre d'absences (5 par défaut), fixé par le chef
 
 
 class Groupe(Base):
