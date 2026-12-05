@@ -254,6 +254,23 @@ form p:last-child { margin-bottom: 0; }
 .seance.tp { border-left-color: #a56b20; }
 .qr-counter { margin: 18px 0; color: var(--muted); }
 .qr-counter strong { color: var(--brand-dark); font-size: 1.25rem; }
+.recommendation-note { margin: -4px 0 12px; color: var(--muted); font-size: .86rem; }
+.recommendation-list { display: grid; }
+.recommendation-item { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 4px; border-top: 1px solid var(--line); }
+.recommendation-copy h3 { margin: 7px 0 2px; }
+.recommendation-copy p { margin: 0; color: var(--muted); font-size: .82rem; }
+.dashboard-recommendations { margin-top: 20px; }
+.assistant-card { max-width: 900px; }
+.assistant-form { display: flex; align-items: stretch; gap: 10px; }
+.assistant-form input { flex: 1; }
+.assistant-prompts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.assistant-prompts > span { color: var(--muted); font-size: .82rem; }
+.assistant-answer { max-width: 900px; border-left: 4px solid var(--brand); }
+.assistant-answer > p:not(.eyebrow) { margin-bottom: 12px; }
+.assistant-resources { display: grid; gap: 8px; margin-top: 12px; }
+.assistant-resources article { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px 12px; padding: 12px; border: 1px solid var(--line); border-radius: 9px; }
+.assistant-resources small { grid-column: 2; }
+.assistant-resources a { grid-column: 3; grid-row: 1 / span 2; }
 
 .arbre ul { margin: 8px 0 8px 18px; padding-left: 16px; border-left: 1px solid var(--line); list-style: none; }
 .arbre > ul { margin-left: 0; padding: 0; border: 0; }
@@ -356,6 +373,10 @@ summary { color: var(--brand-dark); cursor: pointer; font-weight: 700; }
   .proposal-heading { flex-direction: column; gap: 8px; }
   .resource-item-heading { flex-direction: column; gap: 7px; }
   .action-card { min-height: 170px; }
+  .assistant-form { flex-direction: column; }
+  .assistant-resources article { grid-template-columns: auto 1fr; }
+  .assistant-resources a { grid-column: 1 / -1; grid-row: auto; }
+  .recommendation-item { align-items: flex-start; flex-direction: column; }
   .auth-story h1 { margin-bottom: 10px; }
   .auth-brand { margin-bottom: 15px; }
 }

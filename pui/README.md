@@ -29,6 +29,9 @@ Le tableau de bord affiche aux profils N1, N2 et N3 le nombre d'enseignants, de 
 
 Les bases existantes reçoivent automatiquement la colonne `salles.type_salle` au démarrage. La migration conserve les données; elle classe les salles de 100 places ou plus comme amphithéâtres, les autres comme salles de TD, et reconnaît les laboratoires indiqués dans `equipements`.
 
+### Assistant Campus
+L'assistant est une aide locale à base de règles, accessible depuis le menu par profil. Il répond aux questions courantes sur l'emploi du temps, les présences, les notifications et les ressources. Les suggestions de ressources respectent les mêmes permissions que la page Ressources; aucune question ni donnée du portail n'est envoyée à un service d'IA externe.
+
 ## Comptes de démo (mot de passe : `demo1234`)
 | Profil | E-mail |
 |---|---|

@@ -4,7 +4,7 @@ from ..database import get_db
 from ..deps import get_current_user
 from ..m1_calendrier import charger_calendrier
 from ..models import (Departement, Examen, Faculte, Justificatif, Module, Notification,
-                      Presence, Seance, Utilisateur)
+                      Presence, Ressource, RessourceVersion, Seance, Utilisateur)
 from ..templating import render
 
 router = APIRouter(tags=["Pages"])
@@ -74,8 +74,30 @@ def indicateurs_gestion(db: Session, user: Utilisateur) -> dict | None:
 def accueil(request: Request, user=Depends(get_current_user), db: Session = Depends(get_db)):
     dernieres = (db.query(Notification).filter_by(destinataire_id=user.id)
                  .order_by(Notification.date.desc()).limit(5).all())
+    recommandations = []
+    if user.profil == "A1" and user.groupe:
+        module_ids = [module.id for module in user.groupe.modules]
+        if module_ids:
+            versions = (db.query(RessourceVersion)
+                        .join(Ressource, Ressource.id == RessourceVersion.ressource_id)
+                        .filter(Ressource.module_id.in_(module_ids))
+                        .order_by(RessourceVersion.date.desc(), RessourceVersion.id.desc())
+                        .all())
+            ressources_vues = set()
+            for version in versions:
+                if version.ressource_id in ressources_vues:
+                    continue
+                ressources_vues.add(version.ressource_id)
+                recommandations.append({
+                    "ressource": version.ressource,
+                    "version": version,
+                    "module": version.ressource.module,
+                })
+                if len(recommandations) == 4:
+                    break
     return render(
         request, "accueil.html", user, db,
         texte=ACCUEIL[user.profil], dernieres=dernieres,
         indicateurs=indicateurs_gestion(db, user),
+        recommandations=recommandations,
     )

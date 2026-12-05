@@ -8,6 +8,7 @@ MENU = [
     ("Présences", "/presences", ("A2", "N1", "N2", "N3")),
     ("Mes absences", "/presences", ("A1",)),
     ("Ressources", "/ressources", ("A1", "A2", "N1", "N2", "N3")),
+    ("Assistant campus", "/assistant", TOUS),
     ("Absences enseignants", "/absences-enseignants", ("A2", "N1", "N2")),
     ("Notifications", "/notifications", TOUS),
 ]

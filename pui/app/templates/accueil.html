@@ -49,6 +49,32 @@
   </div>
 </section>
 
+{% if user.profil == 'A1' %}
+<section class="carte dashboard-recommendations" aria-labelledby="titre-ressources-suggerees">
+  <div class="section-heading">
+    <div><p class="eyebrow">Pour vos cours</p><h2 id="titre-ressources-suggerees">Ressources suggérées</h2></div>
+    <a class="btn clair petit" href="/ressources">Toutes les ressources</a>
+  </div>
+  <p class="recommendation-note">Sélectionnées parmi les ressources récemment ajoutées à vos modules.</p>
+  {% if recommandations %}
+  <div class="recommendation-list">
+    {% for item in recommandations %}
+    <article class="recommendation-item">
+      <div class="recommendation-copy">
+        <span class="badge">{{ item.ressource.type }}</span>
+        <h3>{{ item.ressource.titre }}</h3>
+        <p>{{ item.module.intitule }} · mise à jour le {{ item.version.date.strftime('%d/%m/%Y') }}</p>
+      </div>
+      <a class="btn clair petit" href="/ressources/fichier/{{ item.version.id }}">Consulter</a>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="empty-state">Aucune ressource disponible dans vos modules pour le moment.</p>
+  {% endif %}
+</section>
+{% endif %}
+
 <section class="carte dashboard-notifications" aria-labelledby="titre-notifications">
   <div class="section-heading">
     <div><p class="eyebrow">À ne pas manquer</p><h2 id="titre-notifications">Activité récente</h2></div>

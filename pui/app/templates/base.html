@@ -74,13 +74,13 @@
       </div>
       {% endif %}
       <div class="nav-section">
-        <p class="nav-caption">Communication</p>
+        <p class="nav-caption">Communication et aide</p>
         {% for libelle, url in menu %}
-          {% if url == '/notifications' %}
-          <a href="{{ url }}" id="lien-notifs" {% if chemin == url or chemin.startswith(url) %}class="actif" aria-current="page"{% endif %}>
-            <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12h4"/></svg></span>
+          {% if url in ('/notifications', '/assistant') %}
+          <a href="{{ url }}" {% if url == '/notifications' %}id="lien-notifs"{% endif %} {% if chemin == url or chemin.startswith(url) %}class="actif" aria-current="page"{% endif %}>
+            <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24">{% if url == '/notifications' %}<path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12h4"/>{% else %}<path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H7l-4 2v-6a7.5 7.5 0 1 1 17-3.5Z"/>{% endif %}</svg></span>
             <span class="nav-label">{{ libelle }}</span>
-            {% if nb_notifs %}<span class="cloche" aria-label="{{ nb_notifs }} non lues">{{ nb_notifs }}</span>{% endif %}
+            {% if url == '/notifications' and nb_notifs %}<span class="cloche" aria-label="{{ nb_notifs }} non lues">{{ nb_notifs }}</span>{% endif %}
           </a>
           {% endif %}
         {% endfor %}

@@ -38,9 +38,19 @@ def test_ressources_workflow(client):
     # étudiant du groupe : accès OK ; étudiant d'un autre groupe : refus, même par lien direct
     avec(client, connexion(client, "etudiant1@pui.dz"))
     assert client.get("/ressources/fichier/1").status_code == 200
+    dashboard = client.get("/").text
+    assert "Ressources suggérées" in dashboard
+    assert "Chap 1" in dashboard and "/ressources/fichier/" in dashboard
+    aide = client.post("/assistant", data={"question": "Où trouver mes ressources ?"})
+    assert aide.status_code == 200
+    assert "Chap 1" in aide.text and "/ressources/fichier/" in aide.text
     avec(client, connexion(client, "etudiant61@pui.dz"))
     assert client.get("/ressources/fichier/1").status_code == 403
     assert client.get("/ressources/module/1").status_code == 403
+    assert "Chap 1" not in client.get("/").text
+    aide = client.post("/assistant", data={"question": "Où trouver mes ressources ?"})
+    assert aide.status_code == 200
+    assert "Chap 1" not in aide.text
     # un étudiant ne peut pas déposer
     avec(client, connexion(client, "etudiant1@pui.dz"))
     r = client.post("/ressources/module/1/deposer", data={"titre": "x", "type": "cours"}, files={"fichier": pdf})
@@ -50,3 +60,11 @@ def test_ressources_workflow(client):
 def test_notification_depot(client):
     avec(client, connexion(client, "etudiant1@pui.dz"))
     assert "Chap 1" in client.get("/notifications").text
+
+
+def test_assistant_faq_absences(client):
+    avec(client, connexion(client, "etudiant1@pui.dz"))
+    reponse = client.post("/assistant", data={"question": "Combien d'absences ai-je ?"})
+    assert reponse.status_code == 200
+    assert "absence(s) enregistrée(s)" in reponse.text
+    assert 'href="/presences"' in reponse.text

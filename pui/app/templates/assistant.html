@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block titre %}Assistant Campus{% endblock %}
+{% block contenu %}
+<p class="eyebrow">Aide du portail</p>
+<h1>Assistant Campus</h1>
+<p class="intro">Posez une question sur les rubriques du portail. L'assistant utilise des réponses locales et vos droits d'accès; aucune donnée n'est envoyée à un service externe.</p>
+
+<section class="carte assistant-card" aria-labelledby="titre-question">
+  <h2 id="titre-question">Comment puis-je vous aider ?</h2>
+  <form method="post" action="/assistant">
+    <label for="question">Votre question</label>
+    <div class="assistant-form">
+      <input id="question" name="question" type="text" minlength="2" maxlength="300" required
+             value="{{ question or '' }}" placeholder="Ex. Où trouver mes ressources ?">
+      <button class="btn" type="submit">Demander</button>
+    </div>
+  </form>
+
+  <div class="assistant-prompts" aria-label="Questions suggérées">
+    <span>Essayez :</span>
+    <form method="post" action="/assistant"><button class="btn clair petit" type="submit" name="question" value="Où trouver mon emploi du temps ?">Mon emploi du temps</button></form>
+    <form method="post" action="/assistant"><button class="btn clair petit" type="submit" name="question" value="Où trouver mes ressources ?">Mes ressources</button></form>
+    {% if user.profil == "A1" %}
+    <form method="post" action="/assistant"><button class="btn clair petit" type="submit" name="question" value="Combien d'absences ai-je ?">Mes absences</button></form>
+    {% endif %}
+  </div>
+</section>
+
+{% if reponse %}
+<section class="carte assistant-answer" aria-live="polite">
+  <p class="eyebrow">Réponse</p>
+  <p>{{ reponse }}</p>
+  {% if lien %}<p><a class="btn clair petit" href="{{ lien }}">Ouvrir la rubrique</a></p>{% endif %}
+  {% if ressources %}
+  <div class="assistant-resources">
+    {% for item in ressources %}
+    <article>
+      <span class="badge">{{ item.ressource.type }}</span>
+      <strong>{{ item.ressource.titre }}</strong>
+      <small>{{ item.ressource.module.intitule }} · {{ item.version.date.strftime('%d/%m/%Y') }}</small>
+      <a href="/ressources/fichier/{{ item.version.id }}">Consulter</a>
+    </article>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

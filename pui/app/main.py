@@ -10,8 +10,8 @@ from .database import Base, SessionLocal, engine
 from .deps import NotAuthenticated
 from .migrations import migrer_types_salles
 from .models import Utilisateur
-from .routers import (auth, m0_fairload, m1_edt, m2_presences, m3_absences_ens, notifications,
-                      m5_rapports, pages, progres, ressources)
+from .routers import (assistant, auth, m0_fairload, m1_edt, m2_presences, m3_absences_ens,
+                      m5_rapports, notifications, pages, progres, ressources)
 from .seed import seed
 from .templating import render
 
@@ -19,8 +19,8 @@ app = FastAPI(title="PUI - R2 Pédagogie", description="Portail Universitaire In
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
 
 app.include_router(notifications.api_router)
-for module in (auth, pages, notifications, ressources, m0_fairload, m1_edt, m2_presences,
-               m3_absences_ens, m5_rapports, progres):
+for module in (auth, pages, notifications, ressources, assistant, m0_fairload, m1_edt,
+               m2_presences, m3_absences_ens, m5_rapports, progres):
     app.include_router(module.router)
 
 
