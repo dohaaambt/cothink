@@ -10,6 +10,7 @@ from ..deps import get_current_user, require_role
 from ..models import Groupe, JournalAction, Module, Salle, Seance, Utilisateur
 from ..services import journaliser, notifier
 from ..templating import render
+from .m3_absences_ens import annulations_a_venir
 
 router = APIRouter(tags=["M1 Emploi du temps"])
 JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi"]
@@ -80,7 +81,7 @@ def _page(request, user, db, erreurs=None, status=200):
     grille = {}
     for s in seances:
         grille.setdefault(f"{s.jour}|{s.creneau}", []).append(s)
-    ctx = dict(seances=seances, grille=grille, jours=JOURS, creneaux=CRENEAUX, erreurs=erreurs,
+    ctx = dict(seances=seances, grille=grille, annulees=annulations_a_venir(db, [s.id for s in seances]), jours=JOURS, creneaux=CRENEAUX, erreurs=erreurs,
                info=request.query_params.get("info"), types=TYPES)
     if user.profil == "N1":
         nb_b = sum(1 for s in seances if s.statut == "brouillon")

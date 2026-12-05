@@ -1,6 +1,7 @@
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+import os, threading, time
 from pathlib import Path
 from urllib.parse import quote
 
@@ -8,15 +9,27 @@ from .config import UPLOAD_DIR
 from .database import Base, SessionLocal, engine
 from .deps import NotAuthenticated
 from .models import Utilisateur
-from .routers import auth, m1_edt, m2_presences, notifications, pages, progres, ressources
+from .routers import (auth, m1_edt, m2_presences, m3_absences_ens, notifications, pages, progres,
+                      ressources)
 from .seed import seed
 from .templating import render
 
 app = FastAPI(title="PUI - R2 Pédagogie", description="Portail Universitaire Interactif")
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
 
-for module in (auth, pages, notifications, ressources, m1_edt, m2_presences, progres):
+for module in (auth, pages, notifications, ressources, m1_edt, m2_presences, m3_absences_ens, progres):
     app.include_router(module.router)
+
+
+def surveiller_appels():
+    """M3 : toutes les 60 s, repère les enseignants dont l'appel n'est pas ouvert 15 min après le début."""
+    while True:
+        time.sleep(60)
+        try:
+            with SessionLocal() as session:
+                m3_absences_ens.detecter_absences_presumees(session)
+        except Exception as exc:  # la surveillance ne doit jamais arrêter l'application
+            print("Surveillance M3 :", exc)
 
 
 @app.on_event("startup")
@@ -27,6 +40,8 @@ def demarrage():
     if db.query(Utilisateur).count() == 0:
         seed(db)
     db.close()
+    if os.getenv("PUI_SURVEILLANCE", "1") == "1":
+        threading.Thread(target=surveiller_appels, daemon=True).start()
 
 
 @app.exception_handler(NotAuthenticated)

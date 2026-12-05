@@ -109,6 +109,10 @@ def _seance_du_prof(db, user, seance_id) -> Seance:
         raise HTTPException(403, "Ce n'est pas votre séance.")
     if s.statut == "brouillon":
         raise HTTPException(403, "L'emploi du temps n'est pas encore publié.")
+    maintenant = datetime.now()  # M3 : l'appel est ouvert (sert à détecter l'enseignant absent présumé)
+    if not s.appel_ouvert_le or s.appel_ouvert_le.date() != maintenant.date():
+        s.appel_ouvert_le = maintenant
+        db.commit()
     return s
 
 
