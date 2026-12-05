@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titre %}PUI{% endblock %} - Pédagogie</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+{% if user %}
+<nav class="lateral" aria-label="Navigation principale">
+  <div class="logo">PUI</div><div class="sous">Rubrique R2 Pédagogie</div>
+  {% for libelle, url in menu %}
+  <a href="{{ url }}" {% if url == '/notifications' %}id="lien-notifs"{% endif %} {% if chemin == url or (url != '/' and chemin.startswith(url)) %}class="actif" aria-current="page"{% endif %}>
+    {{ libelle }}{% if url == '/notifications' and nb_notifs %}<span class="cloche" aria-label="{{ nb_notifs }} non lues">{{ nb_notifs }}</span>{% endif %}
+  </a>
+  {% endfor %}
+  <div class="moi">{{ user.nom }}<small>{{ user.profil_libelle }}</small><a href="/logout" style="padding:6px 0">Se déconnecter</a></div>
+</nav>
+{% endif %}
+<main>{% block contenu %}{% endblock %}</main>
+{% if user %}<div id="toasts" aria-live="polite"></div>
+<script src="/static/notifs.js" defer></script>{% endif %}
+</body>
+</html>

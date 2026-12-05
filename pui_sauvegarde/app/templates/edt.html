@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block titre %}Emploi du temps{% endblock %}
+{% block contenu %}
+<h1>Emploi du temps</h1>
+<p class="intro">Semestre S1{% if user.profil == 'N1' %} : saisie, contrôle des conflits et publication{% endif %}</p>
+{% if info %}<div class="alerte {{ 'orange' if 'dégradé' in info else 'vert' }}" role="status">{{ info }}</div>{% endif %}
+{% for e in erreurs or [] %}<div class="alerte rouge" role="alert">{{ e }}</div>{% endfor %}
+
+{% if user.profil == 'N1' %}
+<ol class="etapes" aria-label="Avancement de la publication">
+{% for nom, etat, date in etapes %}<li class="{{ etat }}"><strong>{{ nom }}</strong><span>{{ {'fait':'Terminé','encours':'En cours','avenir':'À venir'}[etat] }}{% if date %} le {{ date }}{% endif %}</span></li>{% endfor %}
+</ol>
+{% if verrouille %}
+<div class="alerte orange">Emploi du temps publié et verrouillé. Toute modification passe par une demande de rattrapage ou de remplacement.</div>
+{% else %}
+<div class="carte"><h2>Nouvelle séance</h2>
+<form method="post" action="/edt/seances"><div class="ligne-form">
+  <div><label for="module_id">Module</label><select id="module_id" name="module_id">{% for m in modules %}<option value="{{ m.id }}">{{ m.intitule }}</option>{% endfor %}</select></div>
+  <div><label for="type">Type</label><select id="type" name="type">{% for t in types %}<option>{{ t }}</option>{% endfor %}</select></div>
+  <div><label for="groupe_id">Groupe</label><select id="groupe_id" name="groupe_id">{% for g in groupes %}<option value="{{ g.id }}">{{ g.nom }}</option>{% endfor %}</select></div>
+  <div><label for="enseignant_id">Enseignant</label><select id="enseignant_id" name="enseignant_id">{% for p in profs %}<option value="{{ p.id }}">{{ p.nom }}</option>{% endfor %}</select></div>
+  <div><label for="salle_id">Salle</label><select id="salle_id" name="salle_id">{% for s in salles %}<option value="{{ s.id }}">{{ s.code }} ({{ s.capacite }} places)</option>{% endfor %}</select></div>
+  <div><label for="jour">Jour</label><select id="jour" name="jour">{% for j in jours %}<option>{{ j }}</option>{% endfor %}</select></div>
+  <div><label for="creneau">Créneau</label><select id="creneau" name="creneau">{% for c in creneaux %}<option>{{ c }}</option>{% endfor %}</select></div>
+</div><p><button class="btn" type="submit">Enregistrer la séance</button></p></form>
+{% if nb_brouillons %}<form method="post" action="/edt/publier"><button class="btn clair">Publier l'emploi du temps ({{ nb_brouillons }} séances)</button></form>{% endif %}
+</div>
+{% endif %}
+{% endif %}
+
+<div class="bascule" role="group" aria-label="Choix de la vue">
+  <button type="button" class="btn clair" id="b-semaine" aria-pressed="true">Vue semaine</button>
+  <button type="button" class="btn clair" id="b-semestre" aria-pressed="false">Vue semestre</button>
+</div>
+
+{% macro cellule(s) %}<div class="seance"><strong>{{ s.module.intitule }}</strong> {{ s.type }}<br>{{ s.groupe.nom }}, salle {{ s.salle.code }}<br>{{ s.enseignant.nom }}
+ {% if annulees.get(s.id) %}<span class="badge rouge">Annulée le {{ annulees[s.id].strftime('%d/%m/%Y') }}</span>{% endif %}
+ <span class="badge {{ 'vert' if s.statut == 'publiee' else 'orange' }}">{{ 'Publiée' if s.statut == 'publiee' else s.statut|capitalize }}</span>
+ {% if user.profil == 'N1' and s.statut == 'brouillon' %}<form method="post" action="/edt/seances/{{ s.id }}/supprimer" style="margin-top:4px"><button class="btn clair petit">Supprimer</button></form>{% endif %}</div>{% endmacro %}
+
+<div class="carte defile" id="v-semaine">
+{% if seances %}
+<table><thead><tr><th>Créneau</th>{% for j in jours %}<th>{{ j|capitalize }}</th>{% endfor %}</tr></thead>
+{% for c in creneaux %}<tr><th scope="row">{{ c }}</th>{% for j in jours %}<td>{% for s in grille.get(j ~ '|' ~ c, []) %}{{ cellule(s) }}{% endfor %}</td>{% endfor %}</tr>{% endfor %}</table>
+{% else %}<p>Aucune séance à afficher{% if user.profil != 'N1' %} : l'emploi du temps n'est pas encore publié{% endif %}.</p>{% endif %}
+</div>
+
+<div class="carte defile" id="v-semestre" hidden>
+<table><tr><th>Jour</th><th>Créneau</th><th>Module</th><th>Type</th><th>Groupe</th><th>Enseignant</th><th>Salle</th><th>Statut</th></tr>
+{% for s in seances %}<tr><td>{{ s.jour|capitalize }}</td><td>{{ s.creneau }}</td><td>{{ s.module.intitule }}</td><td>{{ s.type }}</td><td>{{ s.groupe.nom }}</td><td>{{ s.enseignant.nom }}</td><td>{{ s.salle.code }}</td>
+<td>{% if annulees.get(s.id) %}<span class="badge rouge">Annulée le {{ annulees[s.id].strftime('%d/%m/%Y') }}</span> {% endif %}<span class="badge {{ 'vert' if s.statut == 'publiee' else 'orange' }}">{{ 'Publiée' if s.statut == 'publiee' else s.statut|capitalize }}</span></td></tr>{% endfor %}</table>
+</div>
+<script>
+const v={semaine:document.getElementById('v-semaine'),semestre:document.getElementById('v-semestre')};
+for(const k in v){document.getElementById('b-'+k).onclick=()=>{for(const o in v){v[o].hidden=o!==k;document.getElementById('b-'+o).setAttribute('aria-pressed',o===k)}}}
+</script>
+{% endblock %}
