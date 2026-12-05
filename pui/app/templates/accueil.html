@@ -1,11 +1,32 @@
 {% extends "base.html" %}
 {% block titre %}Tableau de bord{% endblock %}
 {% block contenu %}
-<p class="eyebrow">Tableau de bord · Campus PUI</p>
-<h1>Bonjour, {{ user.nom }}</h1>
-<p class="intro">{{ user.profil_libelle }}. {{ texte }}</p>
+<section class="welcome-panel" aria-labelledby="titre-accueil">
+  <p class="eyebrow">Votre espace universitaire</p>
+  <h1 id="titre-accueil">Bonjour, {{ user.nom }}</h1>
+  <p class="intro"><span class="badge bleu">{{ user.profil_libelle }}</span> {{ texte }}</p>
+</section>
 
-<section class="dashboard-grid" aria-label="Accès rapides">
+{% if indicateurs %}
+<section aria-labelledby="titre-indicateurs">
+  <div class="section-heading dashboard-section-heading">
+    <div><p class="eyebrow">M6 · Pilotage</p><h2 id="titre-indicateurs">{{ indicateurs.perimetre }}</h2></div>
+    <span class="badge bleu">Semestre {{ indicateurs.semestre }}</span>
+  </div>
+  <div class="metric-grid">
+    <article class="metric-card"><span>Enseignants</span><strong>{{ indicateurs.enseignants }}</strong><small>Dans votre périmètre</small></article>
+    <article class="metric-card"><span>Séances publiées</span><strong>{{ indicateurs.seances_publiees }}</strong><small>Au semestre actif</small></article>
+    <article class="metric-card"><span>Examens publiés</span><strong>{{ indicateurs.examens_publies }}</strong><small>Au semestre actif</small></article>
+    <article class="metric-card"><span>Justificatifs à examiner</span><strong>{{ indicateurs.justificatifs_en_attente }}</strong><small>En attente de décision</small></article>
+  </div>
+</section>
+{% endif %}
+
+<section aria-labelledby="titre-raccourcis">
+  <div class="section-heading dashboard-section-heading">
+    <div><p class="eyebrow">Accès par profil</p><h2 id="titre-raccourcis">Vos espaces de travail</h2></div>
+  </div>
+  <div class="dashboard-grid">
   {% if user.profil == 'A1' %}
   <a class="action-card" href="/edt"><span class="action-kicker">Planning</span><strong>Mon emploi du temps</strong><span>Consulter les séances et les examens publiés.</span><b>Ouvrir le planning <span aria-hidden="true">→</span></b></a>
   <a class="action-card" href="/presences"><span class="action-kicker">Suivi</span><strong>Mes absences</strong><span>Voir mes absences et déposer un justificatif.</span><b>Voir le suivi <span aria-hidden="true">→</span></b></a>
@@ -25,11 +46,12 @@
   {% else %}
   <a class="action-card" href="/edt"><span class="action-kicker">Planning</span><strong>Emploi du temps</strong><span>Consulter l'organisation pédagogique du campus.</span><b>Ouvrir le planning <span aria-hidden="true">→</span></b></a>
   {% endif %}
+  </div>
 </section>
 
 <section class="carte dashboard-notifications" aria-labelledby="titre-notifications">
   <div class="section-heading">
-    <div><p class="eyebrow">À ne pas manquer</p><h2 id="titre-notifications">Notifications récentes</h2></div>
+    <div><p class="eyebrow">À ne pas manquer</p><h2 id="titre-notifications">Activité récente</h2></div>
     <a class="btn clair petit" href="/notifications">Tout voir</a>
   </div>
   {% if dernieres %}

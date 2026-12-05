@@ -7,38 +7,39 @@
 {% if user.profil == 'A1' %}
 <p class="intro">Seules les absences non justifiées comptent. Préavis à l'atteinte du seuil, alerte du chef au-delà.</p>
 <div class="carte"><h2>Absences non justifiées par module</h2>
+<div class="defile" tabindex="0" role="region" aria-label="Nombre d'absences par module">
 <table><tr><th>Module</th><th>Absences</th><th>Seuil</th></tr>
-{% for m, n, seuil in stats %}<tr><td>{{ m.intitule }}</td><td><span class="badge {{ 'rouge' if n > seuil else ('orange' if n == seuil else 'vert') }}">{{ n }}</span></td><td>{{ seuil }}</td></tr>{% endfor %}</table></div>
+{% for m, n, seuil in stats %}<tr><td>{{ m.intitule }}</td><td><span class="badge {{ 'rouge' if n > seuil else ('orange' if n == seuil else 'vert') }}">{{ n }}</span></td><td>{{ seuil }}</td></tr>{% endfor %}</table></div></div>
 <div class="carte"><h2>Mes absences</h2>
-{% if absences %}<table><tr><th>Séance</th><th>Statut</th><th>Justificatif</th></tr>
+{% if absences %}<p class="table-scroll-hint">Faites défiler le tableau horizontalement pour afficher les justificatifs.</p><div class="defile" tabindex="0" role="region" aria-label="Historique de mes absences"><table><thead><tr><th>Séance</th><th>Statut</th><th>Justificatif</th></tr></thead>
 {% for p, j in absences %}<tr><td>{{ p.seance.module.intitule }} {{ p.seance.type }}<br><small>{{ p.seance.jour }} {{ p.seance.creneau }}</small></td>
 <td>{% if p.justification == 'justifiee' %}<span class="badge vert">Justifiée</span>{% elif j and j.statut == 'en_attente' %}<span class="badge orange">En attente</span>{% else %}<span class="badge rouge">Non justifiée</span>{% endif %}</td>
 <td>{% if j %}<small>Reçu le {{ j.date_depot.strftime('%d/%m/%Y %H:%M') }}</small>{% if j.statut == 'refuse' %}<br><small>Refusé : {{ j.motif }}</small>{% endif %}{% endif %}
 {% if not j or j.statut == 'refuse' %}<form method="post" action="/presences/absence/{{ p.id }}/justificatif" enctype="multipart/form-data">
 <label for="f{{ p.id }}" class="petit">Justificatif (PDF ou photo)</label><input id="f{{ p.id }}" type="file" name="fichier" accept=".pdf,.jpg,.jpeg,.png" required> <button class="btn petit" style="margin-top:6px">Envoyer</button></form>{% endif %}</td></tr>{% endfor %}</table>
-{% else %}<p>Aucune absence enregistrée.</p>{% endif %}</div>
+</div>{% else %}<p class="empty-state">Aucune absence enregistrée.</p>{% endif %}</div>
 
 {% elif user.profil == 'A2' %}
 <p class="intro">Choisissez une séance pour faire l'appel.</p>
 <div class="carte"><h2>Mes séances</h2>
-{% if mes_seances %}<table><tr><th>Séance</th><th>Groupe</th><th>Actions</th></tr>
+{% if mes_seances %}<p class="table-scroll-hint">Faites défiler le tableau horizontalement pour afficher les actions.</p><div class="defile" tabindex="0" role="region" aria-label="Mes séances publiées"><table><thead><tr><th>Séance</th><th>Groupe</th><th>Actions</th></tr></thead>
 {% for s in mes_seances %}<tr><td>{{ s.module.intitule }} {{ s.type }}<br><small>{{ s.jour }} {{ s.creneau }}</small></td><td>{{ s.groupe.nom }}</td>
 <td><a class="btn petit" href="/presences/appel/{{ s.id }}">Faire l'appel</a> <a class="btn clair petit" href="/presences/appel/{{ s.id }}/qr">Appel par QR Code</a></td></tr>{% endfor %}</table>
-{% else %}<p>Aucune séance publiée.</p>{% endif %}</div>
+</div>{% else %}<p class="empty-state">Aucune séance publiée.</p>{% endif %}</div>
 
 {% else %}
 <p class="intro">{{ 'Validation des justificatifs et suivi des seuils.' if peut_valider else 'Consultation (lecture seule).' }}</p>
 <div class="carte"><h2>Justificatifs en attente</h2>
-{% if en_attente %}<table><tr><th>Étudiant</th><th>Séance</th><th>Reçu le</th><th>Décision</th></tr>
+{% if en_attente %}<p class="table-scroll-hint">Faites défiler le tableau horizontalement pour consulter et traiter chaque demande.</p><div class="defile" tabindex="0" role="region" aria-label="Justificatifs à examiner"><table><thead><tr><th>Étudiant</th><th>Séance</th><th>Reçu le</th><th>Décision</th></tr></thead>
 {% for j in en_attente %}<tr><td>{{ j.presence.etudiant.nom }}</td><td>{{ j.presence.seance.module.intitule }}<br><small>{{ j.presence.seance.jour }} {{ j.presence.seance.creneau }}</small></td>
 <td>{{ j.date_depot.strftime('%d/%m/%Y %H:%M') }}<br><a href="/presences/justificatif/{{ j.id }}/fichier">Voir le fichier</a></td>
 <td>{% if peut_valider %}<form method="post" action="/presences/justificatif/{{ j.id }}/decision">
 <label for="m{{ j.id }}" class="petit">Motif (obligatoire si refus)</label><input id="m{{ j.id }}" type="text" name="motif">
 <button class="btn petit" name="decision" value="accepte" style="margin-top:6px">Accepter</button> <button class="btn clair petit" name="decision" value="refuse" style="margin-top:6px">Refuser</button></form>{% else %}<span class="badge orange">En attente</span>{% endif %}</td></tr>{% endfor %}</table>
-{% else %}<p>Aucun justificatif en attente.</p>{% endif %}</div>
+</div>{% else %}<p class="empty-state">Aucun justificatif en attente.</p>{% endif %}</div>
 <div class="carte"><h2>Étudiants au-dessus du seuil d'absence</h2>
-{% if depasses %}<table><tr><th>Étudiant</th><th>Module</th><th>Absences</th></tr>{% for e, m, n, seuil in depasses %}<tr><td>{{ e.nom }}</td><td>{{ m.intitule }}</td><td><span class="badge rouge">{{ n }} (seuil {{ seuil }})</span></td></tr>{% endfor %}</table>
-{% else %}<p>Aucun étudiant au-dessus du seuil.</p>{% endif %}</div>
+{% if depasses %}<div class="defile" tabindex="0" role="region" aria-label="Étudiants au-dessus du seuil"><table><thead><tr><th>Étudiant</th><th>Module</th><th>Absences</th></tr></thead>{% for e, m, n, seuil in depasses %}<tr><td>{{ e.nom }}</td><td>{{ m.intitule }}</td><td><span class="badge rouge">{{ n }} (seuil {{ seuil }})</span></td></tr>{% endfor %}</table></div>
+{% else %}<p class="empty-state">Aucun étudiant au-dessus du seuil.</p>{% endif %}</div>
 {% if peut_valider %}<form method="post" action="/presences/progres/envoyer"><button class="btn clair">Transmettre les absences à PROGRES</button></form>{% endif %}
 {% endif %}
 {% endblock %}

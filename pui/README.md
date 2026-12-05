@@ -21,6 +21,12 @@ Le calendrier dans `app/data/m1_demo.json` est un **exemple synthétique 2026-20
 ### M0 FairLoad
 Le menu **Charge enseignante (M0)** compare les heures hebdomadaires des séances récurrentes du semestre actif, ainsi que les volumes CM/TD/TP déclarés dans les modules (affichés séparément). FairLoad propose des transferts de séances brouillon vers un enseignant libre seulement s'ils réduisent l'écart de charge. Le chef N1 doit confirmer chaque changement ; N2 et N3 consultent les résultats. Les compétences par module n'étant pas enregistrées, le chef doit aussi valider la pertinence pédagogique de la proposition.
 
+### M5 Rapports imprimables
+Les profils N1, N2 et N3 peuvent ouvrir **Rapports imprimables (M5)** pour consulter les séances, examens publiés, charges hebdomadaires et salles utilisées dans leur périmètre. Le bouton **Imprimer / Enregistrer en PDF** utilise la fonction d'impression du navigateur. Les séances brouillon restent visibles uniquement par le chef de département.
+
+### M6 Indicateurs de pilotage
+Le tableau de bord affiche aux profils N1, N2 et N3 le nombre d'enseignants, de séances et d'examens publiés, ainsi que les justificatifs en attente, respectivement pour leur département, faculté ou campus. Les étudiants et enseignants ne voient pas ces indicateurs de gestion.
+
 Les bases existantes reçoivent automatiquement la colonne `salles.type_salle` au démarrage. La migration conserve les données; elle classe les salles de 100 places ou plus comme amphithéâtres, les autres comme salles de TD, et reconnaît les laboratoires indiqués dans `equipements`.
 
 ## Comptes de démo (mot de passe : `demo1234`)

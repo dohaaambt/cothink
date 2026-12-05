@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block titre %}Rapports pédagogiques{% endblock %}
+{% block contenu %}
+<div class="page-heading">
+  <div><p class="eyebrow">M5 · Synthèse imprimable</p><h1>Rapports pédagogiques</h1>
+    <p class="intro">{{ perimetre }} · semestre {{ semestre }}</p>
+  </div>
+  <div class="report-actions">
+    <button class="btn" type="button" onclick="window.print()">Imprimer / Enregistrer en PDF</button>
+  </div>
+</div>
+<p class="report-note">Les séances et examens en brouillon ne sont visibles que par le chef de département. Les heures de charge correspondent aux séances récurrentes visibles, par semaine.</p>
+
+<section class="carte report-section" aria-labelledby="titre-planning">
+  <div class="section-heading">
+    <div><p class="eyebrow">M1 · Emploi du temps</p><h2 id="titre-planning">Planning des séances</h2></div>
+    <span class="badge bleu">{{ seances|length }} séance(s)</span>
+  </div>
+  {% if seances %}
+  <p class="table-scroll-hint">Faites défiler le tableau horizontalement pour consulter toutes les colonnes.</p>
+  <div class="defile" tabindex="0" role="region" aria-label="Planning des séances">
+  <table class="report-table"><thead><tr><th>Jour</th><th>Créneau</th><th>Module</th><th>Type</th><th>Groupe</th><th>Enseignant</th><th>Salle</th><th>État</th></tr></thead>
+    <tbody>{% for seance in seances %}
+    <tr>
+      <td>{{ seance.jour|capitalize }}</td><td>{{ seance.creneau }}</td><td>{{ seance.module.intitule }}</td>
+      <td>{{ seance.type }}</td><td>{{ seance.groupe.nom }}</td><td>{{ seance.enseignant.nom }}</td>
+      <td>{{ seance.salle.code }}</td><td>{{ seance.statut|capitalize }}</td>
+    </tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="empty-state">Aucune séance visible pour ce semestre.</p>{% endif %}
+</section>
+
+<section class="carte report-section" aria-labelledby="titre-examens">
+  <div class="section-heading">
+    <div><p class="eyebrow">M1 · Examens</p><h2 id="titre-examens">Planning des examens</h2></div>
+    <span class="badge bleu">{{ examens|length }} examen(s)</span>
+  </div>
+  {% if examens %}
+  <p class="table-scroll-hint">Faites défiler le tableau horizontalement pour consulter toutes les colonnes.</p>
+  <div class="defile" tabindex="0" role="region" aria-label="Planning des examens">
+  <table class="report-table"><thead><tr><th>Date</th><th>Créneau</th><th>Module</th><th>Type</th><th>Groupe</th><th>Enseignant</th><th>Salle</th><th>État</th></tr></thead>
+    <tbody>{% for examen in examens %}
+    <tr>
+      <td>{{ examen.date.strftime('%d/%m/%Y') }}</td><td>{{ examen.creneau }}</td><td>{{ examen.module.intitule }}</td>
+      <td>{{ examen.type }}</td><td>{{ examen.groupe.nom }}</td><td>{{ examen.enseignant.nom }}</td><td>{{ examen.salle.code }}</td><td>{{ examen.statut|capitalize }}</td>
+    </tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="empty-state">Aucun examen publié dans ce périmètre.</p>{% endif %}
+</section>
+
+<section class="carte report-section" aria-labelledby="titre-charges">
+  <div class="section-heading">
+    <div><p class="eyebrow">M0 · Équipe pédagogique</p><h2 id="titre-charges">Charge par enseignant</h2></div>
+    <span class="badge bleu">{{ "%.2f"|format(nb_heures) }} h/semaine au total</span>
+  </div>
+  {% if charges %}
+  <p class="table-scroll-hint">Faites défiler le tableau horizontalement pour consulter toutes les colonnes.</p>
+  <div class="defile" tabindex="0" role="region" aria-label="Charge par enseignant">
+  <table class="report-table"><thead><tr><th>Enseignant</th><th>Nombre de séances</th><th>Heures EDT / semaine</th></tr></thead>
+    <tbody>{% for ligne in charges %}
+    <tr><td>{{ ligne.enseignant.nom }}</td><td>{{ ligne.nombre_seances }}</td><td>{{ "%.2f"|format(ligne.heures) }} h</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="empty-state">Aucun enseignant trouvé dans ce périmètre.</p>{% endif %}
+</section>
+
+<section class="carte report-section" aria-labelledby="titre-salles">
+  <div class="section-heading">
+    <div><p class="eyebrow">M1 · Ressources</p><h2 id="titre-salles">Occupation des salles</h2></div>
+    <span class="badge bleu">{{ salles|length }} salle(s) utilisée(s)</span>
+  </div>
+  {% if salles %}
+  <p class="table-scroll-hint">Faites défiler le tableau horizontalement pour consulter toutes les colonnes.</p>
+  <div class="defile" tabindex="0" role="region" aria-label="Occupation des salles">
+  <table class="report-table"><thead><tr><th>Salle</th><th>Type</th><th>Capacité</th><th>Séances / semaine</th><th>Heures / semaine</th><th>Examens</th></tr></thead>
+    <tbody>{% for ligne in salles %}
+    <tr><td>{{ ligne.salle.code }}</td><td>{{ ligne.salle.type_salle|capitalize }}</td>
+      <td>{{ ligne.salle.capacite or '—' }}</td><td>{{ ligne.seances }}</td>
+      <td>{{ "%.2f"|format(ligne.heures) }} h</td><td>{{ ligne.examens }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="empty-state">Aucune salle utilisée dans les séances ou examens visibles.</p>{% endif %}
+</section>
+{% endblock %}

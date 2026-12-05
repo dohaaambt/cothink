@@ -1,19 +1,29 @@
 {% extends "base.html" %}
 {% block titre %}Emploi du temps{% endblock %}
 {% block contenu %}
-<h1>Emploi du temps</h1>
-<p class="intro">Semestre {{ semestre }}{% if user.profil == 'N1' %} : saisie, contrôle des conflits et publication{% endif %}</p>
+<div class="page-heading">
+  <div><p class="eyebrow">M1 · Organisation pédagogique</p><h1>Emploi du temps</h1>
+    <p class="intro">Semestre {{ semestre }}{% if user.profil == 'N1' %} · saisie, contrôle et publication{% endif %}</p>
+  </div>
+</div>
 {% if info %}<div class="alerte {{ 'orange' if 'dégradé' in info else 'vert' }}" role="status">{{ info }}</div>{% endif %}
 {% for e in erreurs or [] %}<div class="alerte rouge" role="alert">{{ e }}</div>{% endfor %}
 {% if propositions is not none %}
 <section class="carte" id="propositions-conflict-pilot">
-  <h2>Suggestions de ConflictPilot</h2>
+  <div class="section-heading">
+    <div><p class="eyebrow">Optimisation de planning</p><h2>Suggestions de ConflictPilot</h2></div>
+    <span class="badge bleu">Jusqu’à 3 options</span>
+  </div>
   {% if propositions %}
     <p>Les propositions respectent les conflits bloquants. Elles sont classées selon le nombre de changements.</p>
     {% for proposition in propositions %}
-    <div class="carte">
-      <h3>Proposition {{ loop.index }} — {{ proposition.changements }} changement(s)</h3>
-      <div class="defile">
+    <article class="proposal-card">
+      <div class="proposal-heading">
+        <h3>Proposition {{ loop.index }}</h3>
+        <span class="badge {{ 'vert' if proposition.changements == 0 else 'orange' }}">{{ proposition.changements }} changement(s)</span>
+      </div>
+      <p class="table-scroll-hint">Faites défiler le tableau horizontalement pour comparer les placements.</p>
+      <div class="defile" tabindex="0" role="region" aria-label="Détail de la proposition {{ loop.index }}">
         <table>
           <thead><tr><th>Séance</th><th>Nouveau créneau</th><th>Salle</th><th>Changement</th></tr></thead>
           <tbody>
@@ -43,7 +53,7 @@
         {% endif %}
         <button class="btn" type="submit">Appliquer cette proposition</button>
       </form>
-    </div>
+    </article>
     {% endfor %}
   {% else %}
     <div class="alerte orange" role="status">Aucune proposition valide trouvée avec les contraintes actuelles.</div>
@@ -53,7 +63,10 @@
 
 {% if propositions_examens is not none %}
 <section class="carte" id="propositions-examens">
-  <h2>Suggestions de créneau pour l'EMD</h2>
+  <div class="section-heading">
+    <div><p class="eyebrow">Examens</p><h2>Suggestions de créneau pour l'EMD</h2></div>
+    <span class="badge bleu">Calendrier configuré</span>
+  </div>
   {% if propositions_examens %}
     {% for p in propositions_examens %}
     <div class="carte">
@@ -85,7 +98,7 @@
 {% if verrouille %}
 <div class="alerte orange">Emploi du temps publié et verrouillé. Toute modification passe par une demande de rattrapage ou de remplacement.</div>
 {% else %}
-<div class="carte"><h2>Nouvelle séance</h2>
+<section class="carte"><div class="section-heading"><div><p class="eyebrow">Construction du planning</p><h2>Nouvelle séance</h2></div><span class="badge bleu">Brouillon</span></div>
 <p>ConflictPilot cherche des propositions sans conflit, avec une salle adaptée au type et à l'effectif.</p>
 <form method="post" action="/edt/optimisation"><button class="btn clair" type="submit">Proposer des alternatives pour l'emploi du temps</button></form>
 <form method="post" action="/edt/seances"><div class="ligne-form">
@@ -98,10 +111,10 @@
   <div><label for="creneau">Créneau</label><select id="creneau" name="creneau">{% for c in creneaux %}<option {% if nouvelle and nouvelle.creneau == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></div>
 </div><p><button class="btn" type="submit">Enregistrer la séance</button></p></form>
 {% if nb_brouillons %}<form method="post" action="/edt/publier"><button class="btn clair">Publier l'emploi du temps ({{ nb_brouillons }} séances)</button></form>{% endif %}
-</div>
+</section>
 
-<div class="carte">
-<h2>Planification des examens (EMD)</h2>
+<section class="carte">
+<div class="section-heading"><div><p class="eyebrow">Calendrier d’examens</p><h2>Planification des examens (EMD)</h2></div></div>
 <p>Période configurée : {{ periode_examens[0].strftime('%d/%m/%Y') }} au {{ periode_examens[1].strftime('%d/%m/%Y') }}. Ces dates de démonstration sont synthétiques et à remplacer par le calendrier officiel.</p>
 <form method="post" action="/edt/examens"><div class="ligne-form">
   <div><label for="module-examen">Module</label><select id="module-examen" name="module_id">{% for m in modules %}<option value="{{ m.id }}" {% if nouvel_examen and nouvel_examen.module_id == m.id %}selected{% endif %}>{{ m.intitule }}</option>{% endfor %}</select></div>
@@ -113,13 +126,14 @@
   <div><label for="creneau-examen">Créneau</label><select id="creneau-examen" name="creneau">{% for c in creneaux %}<option {% if nouvel_examen and nouvel_examen.creneau == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></div>
 </div><p><button class="btn" type="submit">Enregistrer l'examen</button></p></form>
 {% if nb_examens_brouillon %}<form method="post" action="/edt/examens/publier"><button class="btn clair">Publier les examens ({{ nb_examens_brouillon }})</button></form>{% endif %}
-</div>
+</section>
 {% endif %}
 {% endif %}
 
 <div class="carte defile">
-<h2>Examens — semestre {{ semestre }}</h2>
+<div class="section-heading"><div><p class="eyebrow">Dates publiées</p><h2>Examens — semestre {{ semestre }}</h2></div></div>
 {% if examens %}
+<p class="table-scroll-hint">Faites défiler le tableau horizontalement pour afficher toutes les informations.</p>
 <table><thead><tr><th>Date</th><th>Créneau</th><th>Module</th><th>Groupe</th><th>Enseignant</th><th>Salle</th><th>Statut</th>{% if user.profil == 'N1' %}<th>Action</th>{% endif %}</tr></thead>
 {% for e in examens %}<tr><td>{{ e.date.strftime('%d/%m/%Y') }}</td><td>{{ e.creneau }}</td><td>{{ e.module.intitule }} {{ e.type }}</td><td>{{ e.groupe.nom }}</td><td>{{ e.enseignant.nom }}</td><td>{{ e.salle.code }}</td><td><span class="badge {{ 'vert' if e.statut == 'publie' else 'orange' }}">{{ 'Publié' if e.statut == 'publie' else 'Brouillon' }}</span></td>
 {% if user.profil == 'N1' %}<td>{% if e.statut == 'brouillon' %}<form method="post" action="/edt/examens/{{ e.id }}/supprimer"><button class="btn clair petit">Supprimer</button></form>{% endif %}</td>{% endif %}</tr>{% endfor %}
@@ -132,7 +146,7 @@
   <button type="button" class="btn clair" id="b-semestre" aria-pressed="false">Vue semestre</button>
 </div>
 
-{% macro cellule(s) %}<div class="seance"><strong>{{ s.module.intitule }}</strong> {{ s.type }}<br>{{ s.groupe.nom }}, salle {{ s.salle.code }}<br>{{ s.enseignant.nom }}
+{% macro cellule(s) %}<div class="seance {{ s.type|lower }}"><strong>{{ s.module.intitule }}</strong> {{ s.type }}<br>{{ s.groupe.nom }}, salle {{ s.salle.code }}<br>{{ s.enseignant.nom }}
  {% if annulees.get(s.id) %}<span class="badge rouge">Annulée le {{ annulees[s.id].strftime('%d/%m/%Y') }}</span>{% endif %}
  <span class="badge {{ 'vert' if s.statut == 'publiee' else 'orange' }}">{{ 'Publiée' if s.statut == 'publiee' else s.statut|capitalize }}</span>
  {% if s.occurrences %}<details><summary>{{ s.occurrences|length }} dates planifiées</summary><ul>{% for o in s.occurrences %}<li>{{ o.date.strftime('%d/%m/%Y') }} — {{ o.creneau }}</li>{% endfor %}</ul></details>{% endif %}
@@ -140,12 +154,17 @@
 
 <div class="carte defile" id="v-semaine">
 {% if seances %}
+<p class="table-scroll-hint">Sur petit écran, faites défiler la grille horizontalement.</p>
+<p class="edt-legend"><span><i class="legend-dot cm"></i>CM</span><span><i class="legend-dot td"></i>TD</span><span><i class="legend-dot tp"></i>TP</span></p>
+<div class="defile edt-grid-scroll" tabindex="0" role="region" aria-label="Grille hebdomadaire des séances">
 <table><thead><tr><th>Créneau</th>{% for j in jours %}<th>{{ j|capitalize }}</th>{% endfor %}</tr></thead>
 {% for c in creneaux %}<tr><th scope="row">{{ c }}</th>{% for j in jours %}<td>{% for s in grille.get(j ~ '|' ~ c, []) %}{{ cellule(s) }}{% endfor %}</td>{% endfor %}</tr>{% endfor %}</table>
-{% else %}<p>Aucune séance à afficher{% if user.profil != 'N1' %} : l'emploi du temps n'est pas encore publié{% endif %}.</p>{% endif %}
+</div>
+{% else %}<p class="empty-state">Aucune séance à afficher{% if user.profil != 'N1' %} : l'emploi du temps n'est pas encore publié{% endif %}.</p>{% endif %}
 </div>
 
 <div class="carte defile" id="v-semestre" hidden>
+<p class="table-scroll-hint">Faites défiler le tableau horizontalement pour afficher toutes les colonnes.</p>
 <table><tr><th>Jour</th><th>Créneau</th><th>Module</th><th>Type</th><th>Groupe</th><th>Enseignant</th><th>Salle</th><th>Statut</th></tr>
 {% for s in seances %}<tr><td>{{ s.jour|capitalize }}</td><td>{{ s.creneau }}</td><td>{{ s.module.intitule }}</td><td>{{ s.type }}</td><td>{{ s.groupe.nom }}</td><td>{{ s.enseignant.nom }}</td><td>{{ s.salle.code }}</td>
 <td>{% if annulees.get(s.id) %}<span class="badge rouge">Annulée le {{ annulees[s.id].strftime('%d/%m/%Y') }}</span> {% endif %}<span class="badge {{ 'vert' if s.statut == 'publiee' else 'orange' }}">{{ 'Publiée' if s.statut == 'publiee' else s.statut|capitalize }}</span></td></tr>{% endfor %}</table>

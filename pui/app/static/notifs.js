@@ -42,7 +42,13 @@
       else { td1.textContent = n.message; }
       var td2 = document.createElement('td');
       td2.textContent = n.date;
-      tr.appendChild(td1); tr.appendChild(td2); corps.appendChild(tr);
+      var td3 = document.createElement('td');
+      td3.className = 'status-cell';
+      var etat = document.createElement('span');
+      etat.className = 'table-status ' + (n.lue ? 'lue' : 'non-lue');
+      etat.textContent = n.lue ? 'Lue' : 'Non lue';
+      td3.appendChild(etat);
+      tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3); corps.appendChild(tr);
     });
     document.getElementById('table-notifs').hidden = notifs.length === 0;
     document.getElementById('vide-notifs').hidden = notifs.length > 0;

@@ -1,11 +1,15 @@
 {% extends "base.html" %}
 {% block titre %}QR Code{% endblock %}
 {% block contenu %}
-<h1>QR Code : {{ seance.module.intitule }} {{ seance.type }}</h1>
-<p class="intro">Les étudiants du groupe {{ seance.groupe.nom }} scannent ce code avec leur téléphone (connectés au portail). Il change toutes les minutes et expire après {{ secondes }} s.</p>
-<div class="carte qr"><img src="data:image/png;base64,{{ image }}" alt="QR Code de présence">
-<p class="intro">Adresse encodée dans le QR : <code>{{ lien.split("?")[0] }}</code></p>    
-<p><strong>{{ nb_scans }}</strong> présence(s) enregistrée(s) par QR.</p>
+<div class="page-heading">
+  <div><p class="eyebrow">M2 · Appel numérique</p><h1>Appel par QR Code</h1>
+    <p class="intro">{{ seance.module.intitule }} {{ seance.type }} · {{ seance.groupe.nom }}</p>
+  </div>
+</div>
+<div class="carte qr">
+<p>Présentez ce code aux étudiants du groupe. Il est renouvelé automatiquement et chaque code expire après <strong>{{ secondes }} secondes</strong>.</p>
+<img src="data:image/png;base64,{{ image }}" alt="QR Code temporaire pour enregistrer une présence">
+<p class="qr-counter"><strong>{{ nb_scans }}</strong> présence(s) enregistrée(s) par QR.</p>
 <a class="btn" href="/presences/appel/{{ seance.id }}">Terminer et vérifier l'appel</a></div>
 <script>setTimeout(()=>location.reload(),15000)</script>
 {% endblock %}

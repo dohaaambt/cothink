@@ -1,15 +1,32 @@
 {% extends "base.html" %}
 {% block titre %}Ressources{% endblock %}
 {% block contenu %}
-<h1>Ressources pédagogiques</h1>
-<p class="intro">Choisissez un module pour consulter ses documents.</p>
-<div class="carte arbre">
-{% if arbre %}
-<ul>{% for spec, niveaux in arbre.items() %}<li><strong>{{ spec }}</strong>
-  <ul>{% for niv, modules in niveaux.items() %}<li>{{ niv }}
-    <ul>{% for m in modules %}<li><a href="/ressources/module/{{ m.id }}">{{ m.intitule }}</a></li>{% endfor %}</ul>
-  </li>{% endfor %}</ul>
-</li>{% endfor %}</ul>
-{% else %}<p>Aucun module accessible avec votre profil.</p>{% endif %}
+<div class="page-heading">
+  <div><p class="eyebrow">Bibliothèque pédagogique</p><h1>Ressources</h1>
+    <p class="intro">Parcourez les documents auxquels votre profil donne accès.</p>
+  </div>
 </div>
+{% if arbre %}
+<div class="resource-catalog">
+{% for spec, niveaux in arbre.items() %}
+  <section class="carte resource-department" aria-labelledby="spec-{{ loop.index }}">
+    <div class="section-heading"><div><p class="eyebrow">Spécialité</p><h2 id="spec-{{ loop.index }}">{{ spec }}</h2></div></div>
+    {% for niv, modules in niveaux.items() %}
+    <div class="resource-level">
+      <h3>{{ niv }}</h3>
+      <div class="resource-module-grid">
+        {% for m in modules %}
+        <a class="resource-module" href="/ressources/module/{{ m.id }}">
+          <span class="resource-module-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5z"/><path d="M14 3v6h6M8 14h8M8 18h8"/></svg></span>
+          <span><strong>{{ m.intitule }}</strong><small>{{ m.niveau }} · {{ m.specialite }}</small></span>
+          <span class="resource-arrow" aria-hidden="true">→</span>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+  </section>
+{% endfor %}
+</div>
+{% else %}<div class="carte empty-state">Aucun module accessible avec votre profil.</div>{% endif %}
 {% endblock %}

@@ -1,12 +1,15 @@
 {% extends "base.html" %}
 {% block titre %}{{ module.intitule }}{% endblock %}
 {% block contenu %}
-<h1>{{ module.intitule }}</h1>
-<p class="intro">{{ module.niveau }} {{ module.specialite }} - <a href="/ressources">Retour à l'arborescence</a></p>
+<div class="page-heading">
+  <div><p class="eyebrow">{{ module.niveau }} · {{ module.specialite }}</p><h1>{{ module.intitule }}</h1>
+    <p class="intro"><a href="/ressources">Retour à la bibliothèque</a></p>
+  </div>
+</div>
 
 {% if peut_deposer %}
 <div class="carte">
-  <h2>Déposer une ressource</h2>
+  <div class="section-heading"><div><p class="eyebrow">Mise à disposition</p><h2>Déposer une ressource</h2></div></div>
   <form method="post" action="/ressources/module/{{ module.id }}/deposer" enctype="multipart/form-data">
     <div class="ligne-form">
       <div><label for="titre">Titre</label><input id="titre" name="titre" type="text"></div>
@@ -22,14 +25,29 @@
 {% endif %}
 
 <div class="carte">
-  <h2>Documents</h2>
+  <div class="section-heading"><div><p class="eyebrow">Contenu du module</p><h2>Documents</h2></div>
+    {% if ressources %}<span class="badge bleu">{{ ressources|length }} document(s)</span>{% endif %}
+  </div>
   {% if ressources %}
-  <table><tr><th>Titre</th><th>Type</th><th>Versions</th></tr>
-  {% for r in ressources %}<tr><td>{{ r.titre }}</td><td>{{ r.type }}</td>
-    <td>{% for v in r.versions %}<div><a href="/ressources/fichier/{{ v.id }}">Version {{ v.numero }}</a>
-      {% if loop.first %}<span class="badge vert">actuelle</span>{% endif %}
-      <small>{{ v.date.strftime('%d/%m/%Y %H:%M') }}, {{ (v.taille / 1024) | round(0) | int }} Ko</small></div>{% endfor %}</td></tr>{% endfor %}
-  </table>
-  {% else %}<p>Aucune ressource déposée pour ce module.</p>{% endif %}
+  <div class="resource-list">
+  {% for r in ressources %}
+    <article class="resource-item">
+      <div class="resource-item-heading">
+        <div><h3>{{ r.titre }}</h3><span class="badge bleu">{{ r.type|capitalize }}</span></div>
+        <span class="resource-version-count">{{ r.versions|length }} version(s)</span>
+      </div>
+      <div class="resource-version-list" aria-label="Versions de {{ r.titre }}">
+        {% for v in r.versions %}
+        <div class="resource-version">
+          <a href="/ressources/fichier/{{ v.id }}">Version {{ v.numero }}</a>
+          {% if loop.first %}<span class="badge vert">Actuelle</span>{% endif %}
+          <small>{{ v.date.strftime('%d/%m/%Y %H:%M') }} · {{ (v.taille / 1024) | round(0) | int }} Ko</small>
+        </div>
+        {% endfor %}
+      </div>
+    </article>
+  {% endfor %}
+  </div>
+  {% else %}<p class="empty-state">Aucune ressource déposée pour ce module.</p>{% endif %}
 </div>
 {% endblock %}

@@ -2,10 +2,13 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 from ..database import get_db
 from ..deps import get_current_user
-from ..models import Notification
+from ..m1_calendrier import charger_calendrier
+from ..models import (Departement, Examen, Faculte, Justificatif, Module, Notification,
+                      Presence, Seance, Utilisateur)
 from ..templating import render
 
 router = APIRouter(tags=["Pages"])
+SEMESTRE = charger_calendrier()["semestre_actif"]
 
 ACCUEIL = {
     "A1": "Consultez votre emploi du temps, vos ressources et votre taux d'absentéisme.",
@@ -17,8 +20,62 @@ ACCUEIL = {
 }
 
 
+def indicateurs_gestion(db: Session, user: Utilisateur) -> dict | None:
+    if user.profil not in ("N1", "N2", "N3"):
+        return None
+
+    departements = db.query(Departement)
+    if user.profil == "N1":
+        departements = departements.filter(Departement.id == user.departement_id)
+        perimetre = "Indicateurs du département"
+    elif user.profil == "N2":
+        departements = departements.filter(Departement.faculte_id == user.faculte_id)
+        perimetre = "Indicateurs de la faculté"
+    else:
+        perimetre = "Indicateurs du campus"
+    departement_ids = [departement.id for departement in departements.all()]
+    if not departement_ids:
+        return {
+            "perimetre": perimetre, "semestre": SEMESTRE,
+            "enseignants": 0, "seances_publiees": 0,
+            "examens_publies": 0, "justificatifs_en_attente": 0,
+        }
+
+    enseignants = db.query(Utilisateur).filter(
+        Utilisateur.profil == "A2",
+        Utilisateur.departement_id.in_(departement_ids),
+    ).count()
+    seances_publiees = (db.query(Seance).join(Module).filter(
+        Module.departement_id.in_(departement_ids),
+        Seance.semestre == SEMESTRE,
+        Seance.statut == "publiee",
+    ).count())
+    examens_publies = (db.query(Examen).join(Module).filter(
+        Module.departement_id.in_(departement_ids),
+        Examen.semestre == SEMESTRE,
+        Examen.statut == "publie",
+    ).count())
+    justificatifs_en_attente = (db.query(Justificatif).join(Presence)
+                                .join(Seance).join(Module).filter(
+        Module.departement_id.in_(departement_ids),
+        Justificatif.statut == "en_attente",
+    ).count())
+    return {
+        "perimetre": perimetre,
+        "semestre": SEMESTRE,
+        "enseignants": enseignants,
+        "seances_publiees": seances_publiees,
+        "examens_publies": examens_publies,
+        "justificatifs_en_attente": justificatifs_en_attente,
+    }
+
+
 @router.get("/")
 def accueil(request: Request, user=Depends(get_current_user), db: Session = Depends(get_db)):
     dernieres = (db.query(Notification).filter_by(destinataire_id=user.id)
                  .order_by(Notification.date.desc()).limit(5).all())
-    return render(request, "accueil.html", user, db, texte=ACCUEIL[user.profil], dernieres=dernieres)
+    return render(
+        request, "accueil.html", user, db,
+        texte=ACCUEIL[user.profil], dernieres=dernieres,
+        indicateurs=indicateurs_gestion(db, user),
+    )

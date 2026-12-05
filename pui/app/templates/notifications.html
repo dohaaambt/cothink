@@ -5,10 +5,13 @@
 <p class="intro"><span id="nb-non-lues">{{ nb_notifs }}</span> non lue(s) · mise à jour automatique</p>
 <div class="carte">
 <p id="vide-notifs" {% if notifs %}hidden{% endif %}>Aucune notification pour le moment.</p>
-<table id="table-notifs" {% if not notifs %}hidden{% endif %}><thead><tr><th>Message</th><th>Date</th></tr></thead>
+<p class="table-scroll-hint">Faites défiler le tableau horizontalement pour afficher toutes les informations.</p>
+<div class="defile" tabindex="0" role="region" aria-label="Liste des notifications">
+<table id="table-notifs" {% if not notifs %}hidden{% endif %}><thead><tr><th>Message</th><th>Date</th><th>État</th></tr></thead>
 <tbody id="corps-notifs">
-{% for n in notifs %}<tr class="{{ '' if n.lue else 'non-lue' }}"><td>{% if n.lien %}<a href="{{ n.lien }}" data-id="{{ n.id }}">{{ n.message }}</a>{% else %}{{ n.message }}{% endif %}</td><td>{{ n.date.strftime('%d/%m/%Y %H:%M') }}</td></tr>{% endfor %}
+{% for n in notifs %}<tr class="{{ '' if n.lue else 'non-lue' }}"><td>{% if n.lien %}<a href="{{ n.lien }}" data-id="{{ n.id }}">{{ n.message }}</a>{% else %}{{ n.message }}{% endif %}</td><td>{{ n.date.strftime('%d/%m/%Y %H:%M') }}</td><td class="status-cell"><span class="table-status {{ 'lue' if n.lue else 'non-lue' }}">{{ 'Lue' if n.lue else 'Non lue' }}</span></td></tr>{% endfor %}
 </tbody></table>
+</div>
 <form method="post" action="/notifications/lues" style="margin-top:14px"><button class="btn clair">Tout marquer comme lu</button></form>
 </div>
 {% endblock %}

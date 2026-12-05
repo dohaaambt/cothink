@@ -1,13 +1,21 @@
 {% extends "base.html" %}
 {% block titre %}Appel{% endblock %}
 {% block contenu %}
-<h1>Appel : {{ seance.module.intitule }} {{ seance.type }}</h1>
-<p class="intro">{{ seance.groupe.nom }}, {{ seance.jour }} {{ seance.creneau }}, salle {{ seance.salle.code }}</p>
+<div class="page-heading">
+  <div><p class="eyebrow">M2 · Présences</p><h1>Appel · {{ seance.module.intitule }}</h1>
+    <p class="intro">{{ seance.type }} · {{ seance.groupe.nom }} · {{ seance.jour|capitalize }} {{ seance.creneau }} · Salle {{ seance.salle.code }}</p>
+  </div>
+</div>
 <div class="carte">
+<div class="section-heading"><div><p class="eyebrow">Liste du groupe</p><h2>Présence des étudiants</h2></div><span class="badge bleu">{{ lignes|length }} étudiant(s)</span></div>
 <form method="post" action="/presences/appel/{{ seance.id }}">
-<table><tr><th>Étudiant</th><th>Présent</th><th>Mode</th></tr>
-{% for e, present, mode in lignes %}<tr><td><label for="e{{ e.id }}" style="margin:0;font-weight:400">{{ e.nom }}</label></td>
-<td><input id="e{{ e.id }}" type="checkbox" name="present" value="{{ e.id }}" {{ 'checked' if present }}></td><td>{{ mode or '' }}</td></tr>{% endfor %}</table>
+<p class="table-scroll-hint">Faites défiler le tableau horizontalement si nécessaire.</p>
+<div class="defile" tabindex="0" role="region" aria-label="Liste des étudiants à l'appel">
+<table><thead><tr><th>Étudiant</th><th>Présence</th><th>Mode de saisie</th></tr></thead><tbody>
+{% for e, present, mode in lignes %}<tr><td><label for="e{{ e.id }}" class="call-student">{{ e.nom }}</label></td>
+<td><input id="e{{ e.id }}" type="checkbox" name="present" value="{{ e.id }}" {{ 'checked' if present }}></td><td><span class="call-mode">{{ mode or 'À confirmer' }}</span></td></tr>{% endfor %}
+</tbody></table>
+</div>
 <p><button class="btn">Enregistrer l'appel</button> <a class="btn clair" href="/presences/appel/{{ seance.id }}/qr">Appel par QR Code</a></p>
 </form></div>
 {% endblock %}

@@ -11,7 +11,7 @@ from .deps import NotAuthenticated
 from .migrations import migrer_types_salles
 from .models import Utilisateur
 from .routers import (auth, m0_fairload, m1_edt, m2_presences, m3_absences_ens, notifications,
-                      pages, progres, ressources)
+                      m5_rapports, pages, progres, ressources)
 from .seed import seed
 from .templating import render
 
@@ -20,7 +20,7 @@ app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), na
 
 app.include_router(notifications.api_router)
 for module in (auth, pages, notifications, ressources, m0_fairload, m1_edt, m2_presences,
-               m3_absences_ens, progres):
+               m3_absences_ens, m5_rapports, progres):
     app.include_router(module.router)
 
 
