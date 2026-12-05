@@ -17,6 +17,7 @@ from .templating import render
 app = FastAPI(title="PUI - R2 Pédagogie", description="Portail Universitaire Interactif")
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
 
+app.include_router(notifications.api_router)
 for module in (auth, pages, notifications, ressources, m1_edt, m2_presences, m3_absences_ens, progres):
     app.include_router(module.router)
 
