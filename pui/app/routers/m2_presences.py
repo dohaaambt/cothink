@@ -18,7 +18,7 @@ from ..templating import render
 from .progres import AbsenceIn, recevoir_absence
 
 router = APIRouter(prefix="/presences", tags=["M2 Présences"])
-QR_SECONDES = 90
+QR_SECONDES = 20
 EXT_JUSTIF = {".pdf", ".jpg", ".jpeg", ".png"}
 MAX_JUSTIF_MO = 5
 
