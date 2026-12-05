@@ -18,6 +18,8 @@ Depuis le dossier `pui`, lancer `python -m app.seed --demo-conflits` pour ajoute
 
 Le calendrier dans `app/data/m1_demo.json` est un **exemple synthétique 2026-2027**, pas un calendrier officiel : dates de semestre, jours fériés, période d'examens et Ramadan doivent être vérifiés et modifiés selon les informations de l'université. Lors de la publication, l'application génère les dates de chaque séance récurrente, en excluant les jours fériés configurés et en appliquant les créneaux Ramadan fournis. Sur la même page EDT, le chef peut aussi planifier et publier les EMD ; l'application contrôle les dates, salles, groupes et enseignants, et propose des créneaux alternatifs. La période affichée vient du même fichier synthétique.
 
+La grille EDT comporte cinq jours (dimanche à jeudi) et cinq créneaux par jour. Le chef voit la progression sur les 25 cases ; le planning reste modifiable après publication. Les nouvelles séances restent en brouillon jusqu'à leur publication. Le chef peut déplacer une séance publiée : les conflits sont contrôlés, les dates futures sont recalculées et les personnes concernées sont notifiées.
+
 ### M0 FairLoad
 Le menu **Charge enseignante (M0)** compare les heures hebdomadaires des séances récurrentes du semestre actif, ainsi que les volumes CM/TD/TP déclarés dans les modules (affichés séparément). FairLoad propose des transferts de séances brouillon vers un enseignant libre seulement s'ils réduisent l'écart de charge. Le chef N1 doit confirmer chaque changement ; N2 et N3 consultent les résultats. Les compétences par module n'étant pas enregistrées, le chef doit aussi valider la pertinence pédagogique de la proposition.
 

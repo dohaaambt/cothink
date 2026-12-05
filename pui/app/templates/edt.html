@@ -95,9 +95,13 @@
 <ol class="etapes" aria-label="Avancement de la publication">
 {% for nom, etat, date in etapes %}<li class="{{ etat }}"><strong>{{ nom }}</strong><span>{{ {'fait':'Terminé','encours':'En cours','avenir':'À venir'}[etat] }}{% if date %} le {{ date }}{% endif %}</span></li>{% endfor %}
 </ol>
-{% if verrouille %}
-<div class="alerte orange">Emploi du temps publié et verrouillé. Toute modification passe par une demande de rattrapage ou de remplacement.</div>
-{% else %}
+<div class="alerte {{ 'vert' if creneaux_occupes == total_creneaux else 'orange' }}">
+  {% if creneaux_occupes == total_creneaux %}
+  Planning complet : {{ creneaux_occupes }}/{{ total_creneaux }} créneaux occupés. Le planning reste modifiable.
+  {% else %}
+  Planning en cours : {{ creneaux_occupes }}/{{ total_creneaux }} créneaux occupés. Il reste {{ total_creneaux - creneaux_occupes }} créneau(x) à planifier. Le planning reste modifiable.
+  {% endif %}
+</div>
 <section class="carte"><div class="section-heading"><div><p class="eyebrow">Construction du planning</p><h2>Nouvelle séance</h2></div><span class="badge bleu">Brouillon</span></div>
 <p>ConflictPilot cherche des propositions sans conflit, avec une salle adaptée au type et à l'effectif.</p>
 <form method="post" action="/edt/optimisation"><button class="btn clair" type="submit">Proposer des alternatives pour l'emploi du temps</button></form>
@@ -128,7 +132,6 @@
 {% if nb_examens_brouillon %}<form method="post" action="/edt/examens/publier"><button class="btn clair">Publier les examens ({{ nb_examens_brouillon }})</button></form>{% endif %}
 </section>
 {% endif %}
-{% endif %}
 
 <div class="carte defile">
 <div class="section-heading"><div><p class="eyebrow">Dates publiées</p><h2>Examens — semestre {{ semestre }}</h2></div></div>
@@ -146,10 +149,29 @@
   <button type="button" class="btn clair" id="b-semestre" aria-pressed="false">Vue semestre</button>
 </div>
 
+{% macro modifier_seance(s, vue) %}
+{% if user.profil == 'N1' %}
+<details><summary>Modifier jour/créneau</summary>
+<form method="post" action="/edt/seances/{{ s.id }}/modifier">
+  <div>
+    <label for="jour-{{ vue }}-{{ s.id }}">Jour</label>
+    <select id="jour-{{ vue }}-{{ s.id }}" name="jour">{% for j in jours %}<option {% if s.jour == j %}selected{% endif %}>{{ j }}</option>{% endfor %}</select>
+  </div>
+  <div>
+    <label for="creneau-{{ vue }}-{{ s.id }}">Créneau</label>
+    <select id="creneau-{{ vue }}-{{ s.id }}" name="creneau">{% for c in creneaux %}<option {% if s.creneau == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+  </div>
+  <button class="btn clair petit" type="submit">Enregistrer</button>
+</form>
+</details>
+{% endif %}
+{% endmacro %}
+
 {% macro cellule(s) %}<div class="seance {{ s.type|lower }}"><strong>{{ s.module.intitule }}</strong> {{ s.type }}<br>{{ s.groupe.nom }}, salle {{ s.salle.code }}<br>{{ s.enseignant.nom }}
  {% if annulees.get(s.id) %}<span class="badge rouge">Annulée le {{ annulees[s.id].strftime('%d/%m/%Y') }}</span>{% endif %}
  <span class="badge {{ 'vert' if s.statut == 'publiee' else 'orange' }}">{{ 'Publiée' if s.statut == 'publiee' else s.statut|capitalize }}</span>
  {% if s.occurrences %}<details><summary>{{ s.occurrences|length }} dates planifiées</summary><ul>{% for o in s.occurrences %}<li>{{ o.date.strftime('%d/%m/%Y') }} — {{ o.creneau }}</li>{% endfor %}</ul></details>{% endif %}
+ {{ modifier_seance(s, 'semaine') }}
  {% if user.profil == 'N1' and s.statut == 'brouillon' %}<form method="post" action="/edt/seances/{{ s.id }}/supprimer" style="margin-top:4px"><button class="btn clair petit">Supprimer</button></form>{% endif %}</div>{% endmacro %}
 
 <div class="carte defile" id="v-semaine">
@@ -165,9 +187,10 @@
 
 <div class="carte defile" id="v-semestre" hidden>
 <p class="table-scroll-hint">Faites défiler le tableau horizontalement pour afficher toutes les colonnes.</p>
-<table><tr><th>Jour</th><th>Créneau</th><th>Module</th><th>Type</th><th>Groupe</th><th>Enseignant</th><th>Salle</th><th>Statut</th></tr>
+<table><tr><th>Jour</th><th>Créneau</th><th>Module</th><th>Type</th><th>Groupe</th><th>Enseignant</th><th>Salle</th><th>Statut</th>{% if user.profil == 'N1' %}<th>Action</th>{% endif %}</tr>
 {% for s in seances %}<tr><td>{{ s.jour|capitalize }}</td><td>{{ s.creneau }}</td><td>{{ s.module.intitule }}</td><td>{{ s.type }}</td><td>{{ s.groupe.nom }}</td><td>{{ s.enseignant.nom }}</td><td>{{ s.salle.code }}</td>
-<td>{% if annulees.get(s.id) %}<span class="badge rouge">Annulée le {{ annulees[s.id].strftime('%d/%m/%Y') }}</span> {% endif %}<span class="badge {{ 'vert' if s.statut == 'publiee' else 'orange' }}">{{ 'Publiée' if s.statut == 'publiee' else s.statut|capitalize }}</span></td></tr>{% endfor %}</table>
+<td>{% if annulees.get(s.id) %}<span class="badge rouge">Annulée le {{ annulees[s.id].strftime('%d/%m/%Y') }}</span> {% endif %}<span class="badge {{ 'vert' if s.statut == 'publiee' else 'orange' }}">{{ 'Publiée' if s.statut == 'publiee' else s.statut|capitalize }}</span></td>
+{% if user.profil == 'N1' %}<td>{{ modifier_seance(s, 'semestre') }}</td>{% endif %}</tr>{% endfor %}</table>
 </div>
 <script>
 const v={semaine:document.getElementById('v-semaine'),semestre:document.getElementById('v-semestre')};

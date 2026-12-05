@@ -1,7 +1,10 @@
 """Le scénario de démo imposé, de bout en bout."""
+from types import SimpleNamespace
+
 from conftest import avec, connexion
 from app.database import SessionLocal
-from app.models import Departement, Presence, Salle, Seance, SeanceDatee, Utilisateur
+from app.models import Departement, Module, Presence, Salle, Seance, SeanceDatee, Utilisateur
+from app.routers.m1_edt import CRENEAUX, JOURS, compter_creneaux_occupes
 from app.routers.m2_presences import creer_token_qr
 
 PDF = ("justif.pdf", b"%PDF-1.4 justificatif", "application/pdf")
@@ -22,6 +25,17 @@ def form(**kw):
                 salle_id=salle("B05"), jour="dimanche", creneau="08:00-09:30")
     base.update(kw)
     return base
+
+
+def test_progression_edt_compte_les_25_cases_uniques():
+    cases = [
+        SimpleNamespace(jour=jour, creneau=creneau, semestre="S1")
+        for jour in JOURS for creneau in CRENEAUX
+    ]
+    assert compter_creneaux_occupes(cases[:-1], "S1") == 24
+    assert compter_creneaux_occupes(cases, "S1") == 25
+    cases.append(SimpleNamespace(jour=JOURS[0], creneau=CRENEAUX[0], semestre="S1"))
+    assert compter_creneaux_occupes(cases, "S1") == 25
 
 
 def test_scenario(client):
@@ -47,8 +61,31 @@ def test_scenario(client):
     assert client.post("/edt/publier").status_code == 303
     with SessionLocal() as db:
         assert db.query(SeanceDatee).count() > 0
-    r = client.post("/edt/seances", data=form(jour="mardi"))  # verrouillé
-    assert r.status_code == 403 and "verrouillé" in r.text
+        dept_id = db.query(Utilisateur).filter_by(email="chef.info@pui.dz").one().departement_id
+        nb_seances_dept = db.query(Seance).join(Module).filter(
+            Module.departement_id == dept_id).count()
+    page = client.get("/edt").text
+    assert "Planning en cours :" in page and "25 créneaux occupés" in page
+    assert "Le planning reste modifiable." in page and "Nouvelle séance" in page
+    assert client.post("/edt/seances", data=form(jour="mardi")).status_code == 303
+    assert client.post("/edt/publier").status_code == 303
+    with SessionLocal() as db:
+        assert db.query(SeanceDatee).count() > 0
+        assert (db.query(Seance).join(Module).filter(
+            Module.departement_id == dept_id, Seance.statut == "publiee").count()
+                == nb_seances_dept + 1)
+        seance_id = db.query(Seance).filter_by(
+            module_id=1, groupe_id=1, enseignant_id=uid("prof1@pui.dz"),
+            salle_id=salle("B05"), jour="jeudi", creneau="08:00-09:30").one().id
+    r = client.post(f"/edt/seances/{seance_id}/modifier",
+                    data={"jour": "mardi", "creneau": "08:00-09:30"})
+    assert r.status_code == 409 and "Conflit" in r.text
+    r = client.post(f"/edt/seances/{seance_id}/modifier",
+                    data={"jour": "mardi", "creneau": "09:40-11:10"})
+    assert r.status_code == 303
+    with SessionLocal() as db:
+        seance = db.get(Seance, seance_id)
+        assert (seance.jour, seance.creneau) == ("mardi", "09:40-11:10")
     avec(client, connexion(client, "etudiant1@pui.dz"))
     assert "Algorithmique" in client.get("/edt").text
     assert client.post("/edt/seances", data=form()).status_code == 403  # RBAC serveur

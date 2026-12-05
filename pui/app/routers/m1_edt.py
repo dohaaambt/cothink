@@ -47,10 +47,14 @@ def verifier_r13(db, salle, jour, creneau):
 
 
 # ---------- Règles métier ----------
-def detecter_conflits(db, enseignant_id, salle_id, groupe_id, jour, creneau):
+def detecter_conflits(db, enseignant_id, salle_id, groupe_id, jour, creneau,
+                      exclude_seance_id=None, semestre=SEMESTRE):
     """E-02 : message précis nommant la ressource en conflit."""
     msgs = []
-    for s in db.query(Seance).filter_by(jour=jour, creneau=creneau, semestre=SEMESTRE):
+    seances = db.query(Seance).filter_by(jour=jour, creneau=creneau, semestre=semestre)
+    if exclude_seance_id is not None:
+        seances = seances.filter(Seance.id != exclude_seance_id)
+    for s in seances:
         quand = f"le {jour} de {creneau} ({s.module.intitule} {s.type})"
         if s.enseignant_id == enseignant_id:
             msgs.append(f"Conflit enseignant : {s.enseignant.nom} est déjà occupé {quand}.")
@@ -59,12 +63,6 @@ def detecter_conflits(db, enseignant_id, salle_id, groupe_id, jour, creneau):
         if s.groupe_id == groupe_id:
             msgs.append(f"Conflit groupe : le groupe {s.groupe.nom} a déjà cours {quand}.")
     return msgs
-
-
-def edt_verrouille(db, dept_id) -> bool:
-    return db.query(Seance).join(Module).filter(Module.departement_id == dept_id,
-                                                 Seance.statut == "publiee").count() > 0
-
 
 def seances_visibles(db, user):
     q = db.query(Seance)
@@ -78,6 +76,16 @@ def seances_visibles(db, user):
         elif user.profil == "A2":
             q = q.filter(Seance.enseignant_id == user.id)
     return sorted(q.all(), key=lambda s: (JOURS.index(s.jour), s.creneau))
+
+
+def compter_creneaux_occupes(seances, semestre: str) -> int:
+    return len({
+        (seance.jour, seance.creneau)
+        for seance in seances
+        if seance.semestre == semestre
+        and seance.jour in JOURS
+        and seance.creneau in CRENEAUX
+    })
 
 
 def examens_visibles(db, user):
@@ -169,10 +177,13 @@ def _page(request, user, db, erreurs=None, status=200, propositions=None, nouvel
     grille = {}
     for s in seances:
         grille.setdefault(f"{s.jour}|{s.creneau}", []).append(s)
+    creneaux_occupes = compter_creneaux_occupes(seances, SEMESTRE)
     ctx = dict(seances=seances, grille=grille, annulees=annulations_a_venir(db, [s.id for s in seances]), jours=JOURS, creneaux=CRENEAUX, erreurs=erreurs,
                semestre=SEMESTRE, examens=examens,
                periode_examens=periode_examens(SEMESTRE),
-               info=request.query_params.get("info"), types=TYPES)
+               info=request.query_params.get("info"), types=TYPES,
+               creneaux_occupes=creneaux_occupes,
+               total_creneaux=len(JOURS) * len(CRENEAUX))
     ctx.update(propositions=propositions, nouvelle=nouvelle,
                propositions_examens=propositions_examens, nouvel_examen=nouvel_examen)
     if user.profil == "N1":
@@ -183,7 +194,6 @@ def _page(request, user, db, erreurs=None, status=200, propositions=None, nouvel
         date = pub.horodatage.strftime("%d/%m/%Y %H:%M") if pub else None
         publie = nb_p > 0 and nb_b == 0
         ctx.update(
-            verrouille=edt_verrouille(db, user.departement_id),
             etapes=[("1. Saisie des séances", "fait" if seances and (nb_b == 0 or publie) else "encours", None),
                     ("2. Validation et publication", "fait" if publie else ("encours" if nb_b else "avenir"), date if publie else None),
                     ("3. Notification des étudiants et enseignants", "fait" if publie else "avenir", date if publie else None)],
@@ -326,9 +336,6 @@ def creer_seance(request: Request, module_id: int = Form(...), type: str = Form(
                  groupe_id: int = Form(...), enseignant_id: int = Form(...), salle_id: int = Form(...),
                  jour: str = Form(...), creneau: str = Form(...),
                  user=Depends(require_role("N1")), db: Session = Depends(get_db)):
-    if edt_verrouille(db, user.departement_id):
-        return _page(request, user, db, ["L'emploi du temps est publié et verrouillé : toute modification "
-                                         "passe par une demande de rattrapage ou de remplacement."], 403)
     module, groupe, salle = db.get(Module, module_id), db.get(Groupe, groupe_id), db.get(Salle, salle_id)
     prof = db.get(Utilisateur, enseignant_id)
     if (not (module and groupe and salle and prof) or module.departement_id != user.departement_id
@@ -362,6 +369,67 @@ def creer_seance(request: Request, module_id: int = Form(...), type: str = Form(
     return RedirectResponse("/edt?info=" + (info or "Séance enregistrée."), status_code=303)
 
 
+@router.post("/edt/seances/{seance_id}/modifier")
+def modifier_seance(seance_id: int, request: Request, jour: str = Form(...),
+                    creneau: str = Form(...), user=Depends(require_role("N1")),
+                    db: Session = Depends(get_db)):
+    seance = db.get(Seance, seance_id)
+    if not seance or seance.module.departement_id != user.departement_id:
+        raise HTTPException(404, "Séance introuvable.")
+    if jour not in JOURS or creneau not in CRENEAUX:
+        return _page(request, user, db, ["Jour ou créneau invalide."], 400)
+    if jour == seance.jour and creneau == seance.creneau:
+        return RedirectResponse("/edt?info=Aucun changement de jour ou de créneau.", status_code=303)
+
+    candidate = Seance(
+        id=seance.id, module_id=seance.module_id, module=seance.module, type=seance.type,
+        groupe_id=seance.groupe_id, groupe=seance.groupe,
+        enseignant_id=seance.enseignant_id, enseignant=seance.enseignant,
+        salle_id=seance.salle_id, salle=seance.salle, jour=jour, creneau=creneau,
+        semestre=seance.semestre,
+    )
+    erreurs = detecter_conflits(
+        db, seance.enseignant_id, seance.salle_id, seance.groupe_id,
+        jour, creneau, exclude_seance_id=seance.id, semestre=seance.semestre)
+    erreurs.extend(erreurs_salle(candidate, seance.salle))
+    dispo = verifier_r13(db, seance.salle, jour, creneau)
+    if dispo is not None and not dispo["disponible"]:
+        erreurs.append(f"Salle {seance.salle.code} refusée par R13 : indisponible ({dispo['motif']}).")
+    if erreurs:
+        return _page(request, user, db, erreurs, 409)
+
+    try:
+        dates_futures = {
+            date: creneau_date
+            for date, creneau_date in dates_seance(candidate, JOURS, CRENEAUX)
+            if date >= Date.today()
+        }
+    except ValueError as exc:
+        return _page(request, user, db, [f"Calendrier invalide : {exc}"], 400)
+
+    etait_publiee = seance.statut == "publiee"
+    seance.jour, seance.creneau = jour, creneau
+    occurrences_futures = (db.query(SeanceDatee)
+                           .filter(SeanceDatee.seance_id == seance.id,
+                                   SeanceDatee.date >= Date.today()).all())
+    for occurrence in occurrences_futures:
+        nouveau_creneau = dates_futures.pop(occurrence.date, None)
+        if nouveau_creneau is None:
+            db.delete(occurrence)
+        else:
+            occurrence.creneau = nouveau_creneau
+    db.add_all(SeanceDatee(seance_id=seance.id, date=date, creneau=creneau_date)
+               for date, creneau_date in dates_futures.items())
+    db.commit()
+
+    concernes = [seance.enseignant_id, *(etudiant.id for etudiant in seance.groupe.etudiants)]
+    if etait_publiee:
+        notifier(db, concernes, "Une séance de votre emploi du temps a changé de jour ou de créneau.", "/edt")
+    journaliser(db, user, "modification_seance",
+                f"séance {seance.id} déplacée au {jour} {creneau}")
+    return RedirectResponse("/edt?info=Jour et créneau de la séance mis à jour.", status_code=303)
+
+
 @router.post("/edt/seances/{seance_id}/supprimer")
 def supprimer_seance(seance_id: int, request: Request, user=Depends(require_role("N1")),
                      db: Session = Depends(get_db)):
@@ -376,7 +444,7 @@ def supprimer_seance(seance_id: int, request: Request, user=Depends(require_role
 
 @router.post("/edt/publier")
 def publier(request: Request, user=Depends(require_role("N1")), db: Session = Depends(get_db)):
-    """W1 étape 2-3 : passe en « Publié », verrouille, notifie."""
+    """W1 étape 2-3 : publie les séances en brouillon et notifie."""
     erreurs = conflits_edt(db, user.departement_id)
     if erreurs:
         return _page(request, user, db, erreurs, 409)
@@ -393,21 +461,20 @@ def publier(request: Request, user=Depends(require_role("N1")), db: Session = De
 
     concernes = set()
     for s in brouillons:
+        dates_existantes = {occurrence.date for occurrence in s.occurrences}
         db.add_all(SeanceDatee(seance_id=s.id, date=jour, creneau=creneau)
-                   for jour, creneau in dates[s.id])
+                   for jour, creneau in dates[s.id] if jour not in dates_existantes)
         s.statut = "publiee"
         concernes.add(s.enseignant_id)
         concernes.update(e.id for e in s.groupe.etudiants)
     db.commit()
     notifier(db, concernes, f"L'emploi du temps du semestre {SEMESTRE} est publié.", "/edt")
     journaliser(db, user, "publication_edt", f"dept {user.departement_id}")
-    return RedirectResponse(f"/edt?info=Emploi du temps publié ({len(brouillons)} séances) et verrouillé.", status_code=303)
+    return RedirectResponse(f"/edt?info=Emploi du temps publié ({len(brouillons)} séances).", status_code=303)
 
 
 @router.post("/edt/optimisation")
 def optimisation(request: Request, user=Depends(require_role("N1")), db: Session = Depends(get_db)):
-    if edt_verrouille(db, user.departement_id):
-        raise HTTPException(403, "L'emploi du temps est publié et verrouillé.")
     propositions = generer_propositions(db, user.departement_id, JOURS, CRENEAUX)
     return _page(request, user, db, propositions=propositions)
 
@@ -419,8 +486,6 @@ def appliquer_optimisation(request: Request, index: int = Form(...),
                            salle_id: int | None = Form(None), jour: str | None = Form(None),
                            creneau: str | None = Form(None), user=Depends(require_role("N1")),
                            db: Session = Depends(get_db)):
-    if edt_verrouille(db, user.departement_id):
-        raise HTTPException(403, "L'emploi du temps est publié et verrouillé.")
     valeurs_nouvelle = (module_id, type, groupe_id, enseignant_id, salle_id, jour, creneau)
     candidate = None
     if any(valeur is not None for valeur in valeurs_nouvelle):

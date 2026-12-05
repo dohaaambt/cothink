@@ -9,7 +9,9 @@ def test_management_dashboard_shows_scoped_live_indicators(client):
     assert "Enseignants" in page.text
     assert "Séances publiées" in page.text
     assert "Examens publiés" in page.text
-    assert "Justificatifs à examiner" in page.text
+    assert "Justificatifs en attente" in page.text
+    assert "metric-card-pending" in page.text
+    assert 'class="metric-action" href="/presences"' in page.text
 
     avec(client, connexion(client, "etudiant1@pui.dz"))
     page = client.get("/")
