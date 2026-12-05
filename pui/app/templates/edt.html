@@ -34,6 +34,7 @@
 </div>
 
 {% macro cellule(s) %}<div class="seance"><strong>{{ s.module.intitule }}</strong> {{ s.type }}<br>{{ s.groupe.nom }}, salle {{ s.salle.code }}<br>{{ s.enseignant.nom }}
+ {% if annulees.get(s.id) %}<span class="badge rouge">Annulée le {{ annulees[s.id].strftime('%d/%m/%Y') }}</span>{% endif %}
  <span class="badge {{ 'vert' if s.statut == 'publiee' else 'orange' }}">{{ 'Publiée' if s.statut == 'publiee' else s.statut|capitalize }}</span>
  {% if user.profil == 'N1' and s.statut == 'brouillon' %}<form method="post" action="/edt/seances/{{ s.id }}/supprimer" style="margin-top:4px"><button class="btn clair petit">Supprimer</button></form>{% endif %}</div>{% endmacro %}
 
@@ -47,7 +48,7 @@
 <div class="carte defile" id="v-semestre" hidden>
 <table><tr><th>Jour</th><th>Créneau</th><th>Module</th><th>Type</th><th>Groupe</th><th>Enseignant</th><th>Salle</th><th>Statut</th></tr>
 {% for s in seances %}<tr><td>{{ s.jour|capitalize }}</td><td>{{ s.creneau }}</td><td>{{ s.module.intitule }}</td><td>{{ s.type }}</td><td>{{ s.groupe.nom }}</td><td>{{ s.enseignant.nom }}</td><td>{{ s.salle.code }}</td>
-<td><span class="badge {{ 'vert' if s.statut == 'publiee' else 'orange' }}">{{ 'Publiée' if s.statut == 'publiee' else s.statut|capitalize }}</span></td></tr>{% endfor %}</table>
+<td>{% if annulees.get(s.id) %}<span class="badge rouge">Annulée le {{ annulees[s.id].strftime('%d/%m/%Y') }}</span> {% endif %}<span class="badge {{ 'vert' if s.statut == 'publiee' else 'orange' }}">{{ 'Publiée' if s.statut == 'publiee' else s.statut|capitalize }}</span></td></tr>{% endfor %}</table>
 </div>
 <script>
 const v={semaine:document.getElementById('v-semaine'),semestre:document.getElementById('v-semestre')};

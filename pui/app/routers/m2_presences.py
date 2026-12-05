@@ -12,13 +12,13 @@ from sqlalchemy.orm import Session
 from ..config import SECRET_KEY, UPLOAD_DIR, PUBLIC_URL
 from ..database import get_db
 from ..deps import get_current_user, require_role
-from ..models import Justificatif, Notification, Presence, Seance, Utilisateur
+from ..models import Departement, Justificatif, Notification, Presence, Seance, Utilisateur
 from ..services import journaliser, notifier
 from ..templating import render
 from .progres import AbsenceIn, recevoir_absence
 
 router = APIRouter(prefix="/presences", tags=["M2 Présences"])
-QR_SECONDES = 90
+QR_SECONDES = 20
 EXT_JUSTIF = {".pdf", ".jpg", ".jpeg", ".png"}
 MAX_JUSTIF_MO = 5
 
@@ -41,27 +41,57 @@ def n1_du_departement(db, dept_id):
     return db.query(Utilisateur).filter_by(profil="N1", departement_id=dept_id).all()
 
 
+SEUIL_PAR_DEFAUT = 5
+
+
+def nb_absences(db, etudiant_id, module_id, sauf_seance=None) -> int:
+    """Nombre d'absences NON justifiées de l'étudiant dans le module (CDC M2)."""
+    q = (db.query(Presence).join(Seance, Presence.seance_id == Seance.id)
+         .filter(Presence.etudiant_id == etudiant_id, Seance.module_id == module_id,
+                 Presence.statut == "absent", Presence.justification != "justifiee"))
+    if sauf_seance:
+        q = q.filter(Presence.seance_id != sauf_seance)
+    return q.count()
+
+
+def seuil_du_module(db, module) -> int:
+    """Seuil d'absences fixé par le chef de département (5 par défaut)."""
+    dep = db.get(Departement, module.departement_id) if module.departement_id else None
+    return dep.seuil_absences if dep and dep.seuil_absences else SEUIL_PAR_DEFAUT
+
+
+def _notifier_une_fois(db, destinataires, message, lien):
+    for d in destinataires:
+        if not db.query(Notification).filter_by(destinataire_id=d.id, message=message).first():
+            notifier(db, d, message, lien)
+
+
 def alerter_si_seuil_franchi(db, seance, etudiant):
-    """P-05 : l'alerte part dès la séance qui fait franchir le seuil."""
+    """CDC M2 : préavis à l'étudiant à la 5e absence (le seuil), alerte du chef à la 6e."""
     m = seance.module
-    avant = taux_absenteisme(db, etudiant.id, m.id, sauf_seance=seance.id)
-    apres = taux_absenteisme(db, etudiant.id, m.id)
-    if avant <= m.seuil_absence < apres:
-        msg = f"Alerte seuil d'absence : {m.intitule}, taux {apres} % (seuil {m.seuil_absence:g} %)."
-        if not db.query(Notification).filter_by(destinataire_id=etudiant.id, message=msg).first():
-            notifier(db, etudiant, msg, "/presences")
-            notifier(db, n1_du_departement(db, m.departement_id),
-                     f"{etudiant.nom} a dépassé le seuil d'absence en {m.intitule} ({apres} %).", "/presences")
+    seuil = seuil_du_module(db, m)
+    avant = nb_absences(db, etudiant.id, m.id, sauf_seance=seance.id)
+    apres = nb_absences(db, etudiant.id, m.id)
+    if avant < seuil <= apres:
+        _notifier_une_fois(db, [etudiant],
+                           f"Préavis d'exclusion : {seuil} absence(s) non justifiée(s) en {m.intitule}.",
+                           "/presences")
+    if avant <= seuil < apres:
+        _notifier_une_fois(db, n1_du_departement(db, m.departement_id),
+                           f"Alerte : {etudiant.nom} a dépassé le seuil d'absence en {m.intitule} "
+                           f"({apres} absences, seuil {seuil}).", "/presences")
 
 
 def depassements(db, modules):
+    """Étudiants au-dessus du seuil (6e absence et plus) : (étudiant, module, nb, seuil)."""
     res = []
     for m in modules:
+        seuil = seuil_du_module(db, m)
         for g in m.groupes:
             for e in g.etudiants:
-                t = taux_absenteisme(db, e.id, m.id)
-                if t > m.seuil_absence:
-                    res.append((e, m, t))
+                n = nb_absences(db, e.id, m.id)
+                if n > seuil:
+                    res.append((e, m, n, seuil))
     return res
 
 
@@ -79,6 +109,10 @@ def _seance_du_prof(db, user, seance_id) -> Seance:
         raise HTTPException(403, "Ce n'est pas votre séance.")
     if s.statut == "brouillon":
         raise HTTPException(403, "L'emploi du temps n'est pas encore publié.")
+    maintenant = datetime.now()  # M3 : l'appel est ouvert (sert à détecter l'enseignant absent présumé)
+    if not s.appel_ouvert_le or s.appel_ouvert_le.date() != maintenant.date():
+        s.appel_ouvert_le = maintenant
+        db.commit()
     return s
 
 
@@ -99,7 +133,7 @@ def page(request: Request, user=Depends(require_role("A1", "A2", "N1", "N2", "N3
     ctx = dict(info=request.query_params.get("info"), peut_valider=user.profil == "N1")
     if user.profil == "A1":
         modules = user.groupe.modules if user.groupe else []
-        ctx["stats"] = [(m, taux_absenteisme(db, user.id, m.id)) for m in modules]
+        ctx["stats"] = [(m, nb_absences(db, user.id, m.id), seuil_du_module(db, m)) for m in modules]
         absences = (db.query(Presence).filter(Presence.etudiant_id == user.id, Presence.statut == "absent")
                     .order_by(Presence.id.desc()).all())
         ctx["absences"] = [(p, db.query(Justificatif).filter_by(presence_id=p.id)

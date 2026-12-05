@@ -2,12 +2,13 @@
 {% block titre %}Notifications{% endblock %}
 {% block contenu %}
 <h1>Notifications</h1>
-<p class="intro">{{ nb_notifs }} non lue(s)</p>
+<p class="intro"><span id="nb-non-lues">{{ nb_notifs }}</span> non lue(s) · mise à jour automatique</p>
 <div class="carte">
-{% if notifs %}
-<table><tr><th>Message</th><th>Date</th></tr>
-{% for n in notifs %}<tr class="{{ '' if n.lue else 'non-lue' }}"><td>{% if n.lien %}<a href="{{ n.lien }}">{{ n.message }}</a>{% else %}{{ n.message }}{% endif %}</td><td>{{ n.date.strftime('%d/%m/%Y %H:%M') }}</td></tr>{% endfor %}</table>
+<p id="vide-notifs" {% if notifs %}hidden{% endif %}>Aucune notification pour le moment.</p>
+<table id="table-notifs" {% if not notifs %}hidden{% endif %}><thead><tr><th>Message</th><th>Date</th></tr></thead>
+<tbody id="corps-notifs">
+{% for n in notifs %}<tr class="{{ '' if n.lue else 'non-lue' }}"><td>{% if n.lien %}<a href="{{ n.lien }}" data-id="{{ n.id }}">{{ n.message }}</a>{% else %}{{ n.message }}{% endif %}</td><td>{{ n.date.strftime('%d/%m/%Y %H:%M') }}</td></tr>{% endfor %}
+</tbody></table>
 <form method="post" action="/notifications/lues" style="margin-top:14px"><button class="btn clair">Tout marquer comme lu</button></form>
-{% else %}<p>Aucune notification pour le moment.</p>{% endif %}
 </div>
 {% endblock %}

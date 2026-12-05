@@ -1,6 +1,7 @@
 import os, sys, tempfile
 _tmp = tempfile.mkdtemp()
 os.environ["DATABASE_URL"] = f"sqlite:///{_tmp}/test.db"
+os.environ["PUI_SURVEILLANCE"] = "0"  # pas de thread de surveillance M3 pendant les tests
 os.environ["UPLOAD_DIR"] = f"{_tmp}/up"
 sys.path.insert(0, os.path.dirname(__file__))
 

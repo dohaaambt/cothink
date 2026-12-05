@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block titre %}Absences enseignants{% endblock %}
+{% block contenu %}
+{% macro etat(a) %}<span class="badge {{ {'declaree':'orange','presumee':'orange','confirmee':'rouge','levee':'vert'}[a.statut] }}">{{ {'declaree':'Déclarée','presumee':'Absent présumé','confirmee':'Confirmée','levee':'Levée'}[a.statut] }}</span>{% endmacro %}
+{% macro seance(a) %}{{ a.seance.module.intitule }} {{ a.seance.type }}<br><small>{{ a.seance.groupe.nom }}, {{ a.seance.jour }} {{ a.seance.creneau }}, le {{ a.date.strftime('%d/%m/%Y') }}</small>{% endmacro %}
+<h1>Absences des enseignants</h1>
+{% if info %}<div class="alerte vert" role="status">{{ info }}</div>{% endif %}
+
+{% if user.profil == 'A2' %}
+<p class="intro">Prévenez à l'avance d'une absence. Si votre appel n'est pas ouvert 15 minutes après le début d'une séance, vous êtes noté absent présumé et le chef est alerté.</p>
+<div class="carte"><h2>Prévenir d'une absence</h2>
+{% if a_venir %}<table><tr><th>Séance</th><th>Date</th><th>Motif</th><th></th></tr>
+{% for s, d in a_venir %}<tr><td>{{ s.module.intitule }} {{ s.type }}<br><small>{{ s.groupe.nom }}, {{ s.jour }} {{ s.creneau }}</small>
+<form id="f{{ s.id }}" method="post" action="/absences-enseignants/declarer"><input type="hidden" name="seance_id" value="{{ s.id }}"></form></td>
+<td><label for="d{{ s.id }}" class="petit">Date</label><input form="f{{ s.id }}" id="d{{ s.id }}" type="date" name="date_absence" value="{{ d.isoformat() }}" min="{{ auj.isoformat() }}" required></td>
+<td><label for="m{{ s.id }}" class="petit">Motif</label><input form="f{{ s.id }}" id="m{{ s.id }}" type="text" name="motif" required></td>
+<td><button form="f{{ s.id }}" class="btn petit">Déclarer</button></td></tr>{% endfor %}</table>
+{% else %}<p>Aucune séance publiée.</p>{% endif %}</div>
+<div class="carte"><h2>Mes absences</h2>
+{% if absences %}<table><tr><th>Séance</th><th>État</th><th>Détail</th></tr>
+{% for a in absences %}<tr><td>{{ seance(a) }}</td><td>{{ etat(a) }}</td>
+<td>{% if a.motif %}Motif : {{ a.motif }}<br>{% endif %}{% if a.justification %}Justification : {{ a.justification }}<br>{% endif %}{% if a.decision_motif %}Décision du chef : {{ a.decision_motif }}{% endif %}
+{% if a.statut == 'presumee' and not a.justification %}<form method="post" action="/absences-enseignants/{{ a.id }}/regulariser"><label for="j{{ a.id }}" class="petit">Régulariser : votre justification</label><input id="j{{ a.id }}" type="text" name="justification" required> <button class="btn petit" style="margin-top:6px">Envoyer</button></form>{% endif %}</td></tr>{% endfor %}</table>
+{% else %}<p>Aucune absence enregistrée.</p>{% endif %}</div>
+
+{% else %}
+<p class="intro">{{ 'Confirmez ou levez les absences. Une absence confirmée annule la séance et prévient les étudiants.' if peut_decider else 'Consultation (lecture seule).' }}</p>
+{% if peut_decider %}<form method="post" action="/absences-enseignants/detecter" style="margin-bottom:14px"><button class="btn clair">Vérifier les séances en cours</button></form>{% endif %}
+<div class="carte"><h2>À traiter</h2>
+{% if a_traiter %}<table><tr><th>Enseignant</th><th>Séance</th><th>État</th><th>Détail</th>{% if peut_decider %}<th>Décision</th>{% endif %}</tr>
+{% for a in a_traiter %}<tr><td>{{ a.enseignant.nom }}</td><td>{{ seance(a) }}</td><td>{{ etat(a) }}</td>
+<td>{% if a.origine == 'detectee' %}<small>Appel non ouvert 15 min après le début.</small><br>{% endif %}{% if a.motif %}Motif : {{ a.motif }}<br>{% endif %}{% if a.justification %}Justification : {{ a.justification }}{% endif %}</td>
+{% if peut_decider %}<td><form method="post" action="/absences-enseignants/{{ a.id }}/decision"><label for="x{{ a.id }}" class="petit">Motif de la décision (obligatoire)</label><input id="x{{ a.id }}" type="text" name="motif" required>
+<button class="btn petit" name="decision" value="confirmee" style="margin-top:6px">Confirmer</button> <button class="btn clair petit" name="decision" value="levee" style="margin-top:6px">Lever</button></form></td>{% endif %}</tr>{% endfor %}</table>
+{% else %}<p>Aucune absence à traiter.</p>{% endif %}</div>
+<div class="carte"><h2>Historique</h2>
+{% if historique %}<table><tr><th>Enseignant</th><th>Séance</th><th>Décision</th><th>Motif</th></tr>
+{% for a in historique %}<tr><td>{{ a.enseignant.nom }}</td><td>{{ seance(a) }}</td><td>{{ etat(a) }}</td><td>{{ a.decision_motif }}</td></tr>{% endfor %}</table>
+{% else %}<p>Aucune décision pour le moment.</p>{% endif %}</div>
+{% endif %}
+{% endblock %}

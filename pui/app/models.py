@@ -1,7 +1,7 @@
 """Modèles communs. Fichier modifié UNIQUEMENT par la personne 1."""
 from datetime import datetime
-from sqlalchemy import (Boolean, Column, DateTime, Float, ForeignKey, Integer,
-                        String, Table, Text)
+from sqlalchemy import (Boolean, Column, Date, DateTime, Float, ForeignKey, Integer,
+                        String, Table, Text, UniqueConstraint)
 from sqlalchemy.orm import relationship
 from .database import Base
 
@@ -26,6 +26,7 @@ class Departement(Base):
     id = Column(Integer, primary_key=True)
     nom = Column(String, nullable=False)
     faculte_id = Column(ForeignKey("facultes.id"))
+    seuil_absences = Column(Integer, default=5)  # CDC M2 : nombre d'absences (5 par défaut), fixé par le chef
 
 
 class Groupe(Base):
@@ -98,10 +99,32 @@ class Seance(Base):
     creneau = Column(String, nullable=False)  # ex. "08:00-09:30"
     semestre = Column(String, default="S1")
     statut = Column(String, default="brouillon")  # brouillon / publiee / rattrapage
+    appel_ouvert_le = Column(DateTime)  # M3 : dernière ouverture de l'appel (QR ou web) par l'enseignant
     module = relationship("Module")
     groupe = relationship("Groupe")
     enseignant = relationship("Utilisateur")
     salle = relationship("Salle")
+
+
+class AbsenceEnseignant(Base):
+    """M3 : absence d'un enseignant pour UNE date d'une séance récurrente."""
+    __tablename__ = "absences_enseignant"
+    __table_args__ = (UniqueConstraint("seance_id", "date", name="uq_absence_seance_date"),)
+    id = Column(Integer, primary_key=True)
+    seance_id = Column(ForeignKey("seances.id"), nullable=False)
+    enseignant_id = Column(ForeignKey("utilisateurs.id"), nullable=False)
+    date = Column(Date, nullable=False)
+    origine = Column(String, nullable=False)  # declaree (à l'avance) / detectee (appel non ouvert +15 min)
+    statut = Column(String, nullable=False)  # declaree / presumee / confirmee / levee
+    motif = Column(Text)  # motif donné par l'enseignant à la déclaration
+    justification = Column(Text)  # régularisation a posteriori par l'enseignant
+    decision_motif = Column(Text)  # motif de la décision du chef
+    decideur_id = Column(ForeignKey("utilisateurs.id"))
+    date_decision = Column(DateTime)
+    cree_le = Column(DateTime, default=datetime.now)
+    seance = relationship("Seance")
+    enseignant = relationship("Utilisateur", foreign_keys=[enseignant_id])
+    decideur = relationship("Utilisateur", foreign_keys=[decideur_id])
 
 
 class Presence(Base):
